@@ -386,6 +386,8 @@
       render();
       if (status) status.textContent = "Data asli diterima · "+new Date().toLocaleTimeString();
       evaluateThresholds(d.orgId || null);
+    } else if (d.type==="evidence-start" || d.type==="evidence-activity" || d.type==="evidence-quota" || d.type==="evidence-end") {
+      receiveEvidence(d);
     } else if (d.type==="monitor-ready") {
       if (status) status.textContent = "Siap · fetch "+(d.fetchHook?"OK":"—")+" · body "+(d.responseBodyHook?"OK":"—")+" · XHR "+(d.xhrHook?"OK":"—");
     } else if (d.type==="request-seen") {
@@ -463,6 +465,30 @@
     $("#cmu-settings-toggle").textContent = box.hidden ? "Pengaturan" : "Tutup pengaturan";
     try { localStorage.setItem(SETTINGS_OPEN_KEY,box.hidden ? "0" : "1"); } catch {}
   });
+  $("#cmu-evidence-toggle").addEventListener("click",() => {
+    const box=$("#cmu-evidence");
+    box.hidden=!box.hidden;
+    $("#cmu-evidence-toggle").textContent=box.hidden?"Bukti":"Tutup bukti";
+    try { localStorage.setItem(EVIDENCE_OPEN_KEY,box.hidden?"0":"1"); } catch {}
+  });
+  $("#cmu-evidence-copy").addEventListener("click",async () => {
+    const data=JSON.stringify({current:evidenceCurrent,events:evidenceLog},null,2);
+    try {
+      if(navigator.clipboard?.writeText) await navigator.clipboard.writeText(data);
+      else {
+        const area=document.createElement("textarea");
+        area.value=data; panel.appendChild(area); area.select();
+        const copied=document.execCommand("copy"); area.remove();
+        if(!copied) throw new Error("copy-unavailable");
+      }
+      showToast("Log bukti berhasil disalin.","ok");
+    } catch { showToast("Gagal menyalin otomatis. Buka log di bawah dan salin manual.","medium"); }
+  });
+  $("#cmu-evidence-clear").addEventListener("click",() => {
+    evidenceCurrent={id:null,route:null,via:null,startAt:0,firstActivityAt:0,lastActivityAt:0,quotaAt:0,endAt:0,activityCount:0,byteCount:0,frameCount:0,outcome:null};
+    evidenceLog=[]; saveEvidence(); renderEvidence();
+    showToast("Log bukti dihapus.","ok");
+  });
   $("#cmu-save").addEventListener("click",saveSettings);
   const head = panel.querySelector(".top");
   const compactHandle = panel.querySelector("#cmu-compact");
@@ -494,6 +520,7 @@
       }
       localStorage.setItem(MINIMIZED_KEY,panel.dataset.minimized === "true" ? "1" : "0");
       localStorage.setItem(SETTINGS_OPEN_KEY,$("#cmu-settings") && !$("#cmu-settings").hidden ? "1" : "0");
+      localStorage.setItem(EVIDENCE_OPEN_KEY,$("#cmu-evidence") && !$("#cmu-evidence").hidden ? "1" : "0");
       localStorage.setItem(VIEW_KEY,panel.dataset.view === "compact" ? "compact" : "full");
       localStorage.setItem(SIZE_KEY,String(sizeStep));
       localStorage.setItem(MAXIMIZED_KEY,panel.dataset.maximized === "true" ? "1" : "0");
@@ -534,11 +561,12 @@
   }
   fillSettings();
   render();
+  renderEvidence();
   setInterval(render,1000);
   window.addEventListener("pagehide",persistPanelState);
   document.addEventListener("visibilitychange",() => {
     if (document.visibilityState === "hidden") persistPanelState();
   });
   window.addEventListener("pageshow",() => render());
-  window.__cmuPanel = {render,settings};
+  window.__cmuPanel = {render,settings,renderEvidence};
 })();
