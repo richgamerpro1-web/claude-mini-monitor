@@ -175,7 +175,11 @@
     $("#cmu-evidence-count").textContent=count+" event/chunk · "+frames+" frame · "+bytes+" byte";
     const route=evidenceCurrent.route;
     let verdict="Belum ada pengujian. Kirim pesan Claude untuk merekam peristiwa.";
-    if(evidenceCurrent.endAt && evidenceCurrent.quotaAt) {
+    if(evidenceCurrent.endAt && evidenceCurrent.via==="xhr-send") {
+      verdict="Jalur XHR menyediakan body setelah respons selesai. Urutan T2/T3 di sini bukan bukti pembaruan kuota saat generasi berlangsung.";
+    } else if(evidenceCurrent.endAt && evidenceCurrent.outcome!=="stream-ended") {
+      verdict="Pembacaan stream berhenti karena "+(evidenceCurrent.outcome||"status tidak diketahui")+". Ini bukan bukti akhir respons normal.";
+    } else if(evidenceCurrent.endAt && evidenceCurrent.quotaAt) {
       if(evidenceCurrent.quotaAt<=evidenceCurrent.endAt) verdict="TERBUKTI: metadata kuota diterima sebelum stream respons berakhir (T2 < T3), selisih "+(evidenceCurrent.endAt-evidenceCurrent.quotaAt)+" ms.";
       else verdict="T2 tercatat setelah waktu akhir stream. Periksa urutan log dan jalur transport.";
     } else if(evidenceCurrent.endAt && !evidenceCurrent.quotaAt) {
@@ -219,6 +223,10 @@
     }
     if(d.type==="evidence-end") {
       if(d.id && evidenceCurrent.id!==d.id) return;
+      if(d.outcome==="superseded-by-new-request") {
+        pushEvidenceLog("Aktivitas sebelumnya digantikan",at,"permintaan baru terdeteksi; tidak dihitung sebagai T3");
+        return;
+      }
       evidenceCurrent.endAt=at;
       evidenceCurrent.outcome=d.outcome||"stream-ended";
       evidenceCurrent.activityCount=Number(d.activityCount)||evidenceCurrent.activityCount;
