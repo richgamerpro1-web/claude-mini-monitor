@@ -15,6 +15,8 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 - Toast/notifikasi tampil di panel saat ambang tercapai, sekali per periode reset untuk setiap metrik.
 - Auto Prompt opsional: saat Danger tercapai, pengaturan Auto Prompt dimatikan lebih dulu, kemudian satu prompt yang disimpan dikirim otomatis.
 - Pengiriman otomatis tidak menimpa draft yang sedang ada di kolom chat.
+- **Bukti Mode** mencatat T0 (permintaan), T1 (aktivitas stream pertama), T2 (metadata kuota resmi diterima), dan T3 (akhir normal completion stream jika dapat diamati).
+- Log lokal hanya berisi waktu, jenis transport, label peristiwa, serta jumlah chunk/frame/byte; tidak menyimpan teks prompt atau balasan.
 
 ## Keluar dari Chrome dan pemulihan panel
 
@@ -27,8 +29,11 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 
 ## Batas penting
 
-- Untuk akun Free, angka kuota dikirim bersama metadata respons Claude. Karena itu pembacaan dan notifikasi baru dapat diperbarui setelah Claude selesai membalas; bookmarklet tidak dapat memotong balasan yang sedang berjalan pada saat angka Danger baru diterima.
-- Saat proses render, pembuatan video, atau 3D tidak menghasilkan respons/metadata limit, monitor hanya dapat menunjukkan proses terdeteksi atau menunggu data. Ia tidak bisa mengetahui token yang tepat dari proses tersebut tanpa data yang dikirim Claude.
+- Pada akun Free, persentase resmi dibaca dari metadata limit yang disertakan Claude dalam stream. Endpoint /usage dapat mengembalikan kolom kosong.
+- Pada completion SSE, T3 mencatat saat stream body berakhir secara normal. Jika T2 tercatat sebelum T3, browser menerima metadata kuota saat respons stream masih terbuka.
+- Pada StreamTimeline yang tetap terhubung untuk sinkronisasi, T3 per balasan tidak selalu tersedia. Penutupan atau penggantian koneksi tidak dianggap sebagai akhir balasan.
+- T1 hanya membuktikan chunk/frame transport teramati. Bukan jumlah token, bukan ukuran pasti render/video, dan bukan bukti bahwa Claude masih menghasilkan teks yang terlihat.
+- Jika Claude tidak mengirim metadata kuota saat proses render, video, atau 3D, monitor hanya dapat menunjukkan aktivitas stream yang teramati dan menunggu data resmi. Token internal yang tidak dikirim tidak dapat dihitung.
 - Prompt otomatis yang dikirim saat Danger tetap memakai kuota Claude. Jika kuota sudah habis, Claude dapat menolak pesan tersebut.
 - Jika kolom chat berisi draft, kolom tidak ditemukan, atau tombol Kirim belum aktif, prompt otomatis dilewati/tidak dikirim. Draft pengguna tidak akan ditimpa.
 - Ini bookmarklet, bukan ekstensi. Ia tidak berjalan di latar belakang saat Chrome benar-benar ditutup atau tab dibuang.
@@ -50,8 +55,9 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 
 - Endpoint penggunaan Free tidak menyediakan angka kuota yang dapat dibaca oleh bookmarklet.
 - Monitor membaca metadata limit yang ikut dalam stream respons Claude.
-- Membuka chat saja belum tentu memberikan angka pertama; sebuah respons Claude harus selesai terlebih dahulu.
+- Membuka chat saja belum tentu memberikan angka pertama; sebuah respons Claude harus mengirim metadata kuota.
 - Cache terakhir bukan pembacaan live baru. Jangan menganggap data tersimpan masih mutakhir setelah periode reset.
+- Buka tombol **Bukti** pada panel untuk melihat T0–T3. Gunakan **Salin log** untuk menyalin catatan pengujian; **Hapus log** hanya menghapus riwayat bukti lokal.
 
 ## Privasi dan keamanan
 
