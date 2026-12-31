@@ -241,6 +241,7 @@
   notify('monitor-ready', {
     fetchHook: window.fetch === wrappedFetch,
     responseBodyHook: Boolean(Object.getOwnPropertyDescriptor(Response.prototype, 'body')?.get),
+    xhrHook: typeof XMLHttpRequest !== 'undefined' && Boolean(xhrMeta),
   });
 
   function classify(input) {
