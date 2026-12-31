@@ -34,7 +34,16 @@
     const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
     return d ? d + "h " + h + "j" : h ? h + "j " + m + "m" : m + "m " + (s % 60) + "d";
   };
+  const CACHE_KEY = "cmu_usage_cache_v1";
   let latest = {session:null,weekly:null};
+  let cachedAt = 0;
+  try {
+    const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    if (saved && saved.limits) {
+      latest = saved.limits;
+      cachedAt = Number(saved.savedAt) || 0;
+    }
+  } catch { /* ignore invalid local cache */ }
   function renderOne(key, value) {
     const el = panel.querySelector('[data-k="' + key + '"]');
     if (!el) return;
@@ -48,11 +57,18 @@
     el.querySelector(".pct").textContent = pct + "%";
     el.querySelector(".fill").style.width = pct + "%";
     el.querySelector(".fill").style.background = pct >= 90 ? "#ff6868" : pct >= 70 ? "#e9b95b" : "#66c58a";
-    el.querySelector(".sub").textContent = "Reset dalam: " + fmt(Number(value.resetTime));
+    const resetText = "Reset dalam: " + fmt(Number(value.resetTime));
+    el.querySelector(".sub").textContent = cachedAt ? "Tersimpan · " + resetText : resetText;
   }
   function render() {
     renderOne("session", latest.session);
     renderOne("weekly", latest.weekly);
+    if (cachedAt) {
+      const status = document.getElementById("cmu-status");
+      if (status && status.textContent === "Aktif · tunggu respons Claude") {
+        status.textContent = "Data terakhir · " + new Date(cachedAt).toLocaleString();
+      }
+    }
   }
   window.addEventListener("message", (event) => {
     const d = event.data;
@@ -60,6 +76,8 @@
     const status = document.getElementById("cmu-status");
     if (d.type === "stream-limits") {
       latest = d.limits || latest;
+      cachedAt = Date.now();
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({limits:latest,savedAt:cachedAt,orgId:d.orgId||null})); } catch { /* storage may be unavailable */ }
       render();
       if (status) status.textContent = "Data asli diterima · " + new Date().toLocaleTimeString();
     } else if (d.type === "monitor-ready") {
@@ -101,6 +119,7 @@
     panel.style.bottom = "auto";
   });
   head.addEventListener("pointerup", () => { drag = null; });
+  render();
   setInterval(render, 1000);
   window.__cmuPanel = {render};
 })();
