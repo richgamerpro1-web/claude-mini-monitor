@@ -46,6 +46,14 @@
     panel.style.bottom = "auto";
   }
   try { panel.dataset.minimized = localStorage.getItem(MINIMIZED_KEY) === "1" ? "true" : "false"; } catch { panel.dataset.minimized = "false"; }
+  if (panel.dataset.minimized === "true") {
+    const minButton = panel.querySelector("#cmu-close");
+    if (minButton) {
+      minButton.textContent = "+";
+      minButton.setAttribute("aria-label","Expand");
+      minButton.title = "Buka panel";
+    }
+  }
 
   try {
     const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
