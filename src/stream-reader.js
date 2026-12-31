@@ -98,7 +98,7 @@
     const current=activeEvidence;
     const at=Date.now();
     if(current) current.quotaAt=at;
-    notify('evidence-quota',{id:current?current.id:null,route,source,at,startAt:current?current.startAt:0,firstActivityAt:current?current.firstActivityAt:0,lastActivityAt:current?current.lastActivityAt:0,activityCount:current?current.activityCount:0,via:current?current.via:'unmatched'});
+    notify('evidence-quota',{id:current?current.id:null,route,source,at,startAt:current?current.startAt:0,firstActivityAt:current?current.firstActivityAt:0,lastActivityAt:current?current.lastActivityAt:0,activityCount:current?current.activityCount:0,byteCount:current?current.byteCount:0,frameCount:current?current.frameCount:0,via:current?current.via:'unmatched'});
   }
 
   function endEvidence(route,outcome) {
