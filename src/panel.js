@@ -50,6 +50,8 @@
   const VIEW_KEY = "cmu_view_mode_v1";
   const SIZE_KEY = "cmu_size_step_v1";
   const MAXIMIZED_KEY = "cmu_maximized_v1";
+  const EVIDENCE_OPEN_KEY = "cmu_evidence_open_v1";
+  const EVIDENCE_KEY = "cmu_evidence_log_v1";
   const DEFAULT_SETTINGS = { medium: 50, danger: 80, autoDangerPrompt: false, dangerPrompt: "" };
   let latest = {session:null,weekly:null};
   let cachedAt = 0;
@@ -57,6 +59,8 @@
   let settings = {...DEFAULT_SETTINGS};
   let fired = {};
   let toastTimer = null;
+  let evidenceCurrent = {id:null,route:null,via:null,startAt:0,firstActivityAt:0,lastActivityAt:0,quotaAt:0,endAt:0,activityCount:0,byteCount:0,frameCount:0,outcome:null};
+  let evidenceLog = [];
   let savedPosition = null;
   try { savedPosition = JSON.parse(localStorage.getItem(POSITION_KEY) || "null"); } catch {}
   if (savedPosition && Number.isFinite(Number(savedPosition.left)) && Number.isFinite(Number(savedPosition.top))) {
@@ -91,13 +95,26 @@
     const savedAlerts = JSON.parse(localStorage.getItem(ALERTS_KEY) || "{}");
     if (savedAlerts && typeof savedAlerts === "object") fired = savedAlerts;
   } catch {}
+  try {
+    const savedEvidence = JSON.parse(localStorage.getItem(EVIDENCE_KEY) || "null");
+    if (savedEvidence && typeof savedEvidence === "object") {
+      if (savedEvidence.current && typeof savedEvidence.current === "object") evidenceCurrent = {...evidenceCurrent,...savedEvidence.current};
+      if (Array.isArray(savedEvidence.events)) evidenceLog = savedEvidence.events.slice(-60);
+    }
+  } catch {}
 
   const $ = (selector) => panel.querySelector(selector);
   let settingsOpen = false;
+  let evidenceOpen = false;
   try { settingsOpen = localStorage.getItem(SETTINGS_OPEN_KEY) === "1"; } catch {}
+  try { evidenceOpen = localStorage.getItem(EVIDENCE_OPEN_KEY) === "1"; } catch {}
   if (settingsOpen) {
     $("#cmu-settings").hidden = false;
     $("#cmu-settings-toggle").textContent = "Tutup pengaturan";
+  }
+  if (evidenceOpen) {
+    $("#cmu-evidence").hidden = false;
+    $("#cmu-evidence-toggle").textContent = "Tutup bukti";
   }
   const clamp = (n,min,max) => Math.max(min,Math.min(max,Math.round(Number(n)||min)));
   function saveFired() {
