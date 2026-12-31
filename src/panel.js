@@ -5,7 +5,7 @@
   document.getElementById(styleId)?.remove();
   const style = document.createElement("style");
   style.id = styleId;
-  style.textContent = \`
+  style.textContent = `
     #cmu-monitor-panel{position:fixed;z-index:2147483647;right:12px;bottom:18px;width:260px;background:#17191f;color:#f5f5f5;border:1px solid #454955;border-radius:13px;box-shadow:0 8px 30px #0008;font:13px/1.4 Arial,sans-serif;padding:12px;box-sizing:border-box}
     #cmu-monitor-panel *{box-sizing:border-box}
     #cmu-monitor-panel .top{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:move;font-weight:700;font-size:14px}
@@ -17,16 +17,16 @@
     #cmu-monitor-panel .fill{height:100%;width:0;background:#66c58a;border-radius:9px;transition:width .2s}
     #cmu-monitor-panel .sub{color:#aeb4c0;font-size:11px;margin-top:5px}
     #cmu-monitor-panel .foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:#aeb4c0;font-size:10px}
-  \`;
+  `;
   document.documentElement.appendChild(style);
   const panel = document.createElement("section");
   panel.id = ID;
-  panel.innerHTML = \`
+  panel.innerHTML = `
     <div class="top"><span>Claude Usage</span><button id="cmu-close" aria-label="Close">×</button></div>
     <div class="metric" data-k="session"><div class="line"><span>5 jam</span><span class="pct">Menunggu data</span></div><div class="track"><div class="fill"></div></div><div class="sub">Reset: —</div></div>
     <div class="metric" data-k="weekly"><div class="line"><span>Mingguan (7 hari)</span><span class="pct">Menunggu data</span></div><div class="track"><div class="fill"></div></div><div class="sub">Reset: —</div></div>
     <div class="foot"><span id="cmu-status">Aktif · tunggu respons Claude</span><button id="cmu-refresh">Refresh</button></div>
-  \`;
+  `;
   document.documentElement.appendChild(panel);
   const fmt = (ms) => {
     if (!Number.isFinite(ms) || ms <= 0) return "—";
