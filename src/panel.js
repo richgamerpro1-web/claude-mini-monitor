@@ -1,0 +1,89 @@
+(() => {
+  const ID = "cmu-monitor-panel";
+  document.getElementById(ID)?.remove();
+  const styleId = "cmu-monitor-style";
+  document.getElementById(styleId)?.remove();
+  const style = document.createElement("style");
+  style.id = styleId;
+  style.textContent = \`
+    #cmu-monitor-panel{position:fixed;z-index:2147483647;right:12px;bottom:18px;width:260px;background:#17191f;color:#f5f5f5;border:1px solid #454955;border-radius:13px;box-shadow:0 8px 30px #0008;font:13px/1.4 Arial,sans-serif;padding:12px;box-sizing:border-box}
+    #cmu-monitor-panel *{box-sizing:border-box}
+    #cmu-monitor-panel .top{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:move;font-weight:700;font-size:14px}
+    #cmu-monitor-panel button{background:#303541;color:#fff;border:0;border-radius:7px;padding:5px 8px;font-size:12px}
+    #cmu-monitor-panel .metric{margin-top:12px}
+    #cmu-monitor-panel .line{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}
+    #cmu-monitor-panel .pct{font-weight:700;font-variant-numeric:tabular-nums}
+    #cmu-monitor-panel .track{height:7px;background:#343945;border-radius:9px;overflow:hidden}
+    #cmu-monitor-panel .fill{height:100%;width:0;background:#66c58a;border-radius:9px;transition:width .2s}
+    #cmu-monitor-panel .sub{color:#aeb4c0;font-size:11px;margin-top:5px}
+    #cmu-monitor-panel .foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:#aeb4c0;font-size:10px}
+  \`;
+  document.documentElement.appendChild(style);
+  const panel = document.createElement("section");
+  panel.id = ID;
+  panel.innerHTML = \`
+    <div class="top"><span>Claude Usage</span><button id="cmu-close" aria-label="Close">×</button></div>
+    <div class="metric" data-k="session"><div class="line"><span>5 jam</span><span class="pct">Menunggu data</span></div><div class="track"><div class="fill"></div></div><div class="sub">Reset: —</div></div>
+    <div class="metric" data-k="weekly"><div class="line"><span>Mingguan (7 hari)</span><span class="pct">Menunggu data</span></div><div class="track"><div class="fill"></div></div><div class="sub">Reset: —</div></div>
+    <div class="foot"><span id="cmu-status">Aktif · tunggu respons Claude</span><button id="cmu-refresh">Refresh</button></div>
+  \`;
+  document.documentElement.appendChild(panel);
+  const fmt = (ms) => {
+    if (!Number.isFinite(ms) || ms <= 0) return "—";
+    const s = Math.max(0, Math.floor((ms - Date.now()) / 1000));
+    const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    return d ? d + "h " + h + "j" : h ? h + "j " + m + "m" : m + "m " + (s % 60) + "d";
+  };
+  let latest = {session:null,weekly:null};
+  function renderOne(key, value) {
+    const el = panel.querySelector('[data-k="' + key + '"]');
+    if (!el) return;
+    if (!value || !Number.isFinite(Number(value.percentage))) {
+      el.querySelector(".pct").textContent = "Belum ada data";
+      el.querySelector(".fill").style.width = "0%";
+      el.querySelector(".sub").textContent = "Menunggu respons Claude berikutnya";
+      return;
+    }
+    const pct = Math.max(0, Math.min(100, Number(value.percentage)));
+    el.querySelector(".pct").textContent = pct + "%";
+    el.querySelector(".fill").style.width = pct + "%";
+    el.querySelector(".fill").style.background = pct >= 90 ? "#ff6868" : pct >= 70 ? "#e9b95b" : "#66c58a";
+    el.querySelector(".sub").textContent = "Reset dalam: " + fmt(Number(value.resetTime));
+  }
+  function render() {
+    renderOne("session", latest.session);
+    renderOne("weekly", latest.weekly);
+  }
+  window.addEventListener("message", (event) => {
+    const d = event.data;
+    if (event.origin !== location.origin || !d || d.source !== "claude-usage-monitor" || d.type !== "stream-limits") return;
+    latest = d.limits || latest;
+    render();
+    const status = document.getElementById("cmu-status");
+    if (status) status.textContent = "Data diterima · " + new Date().toLocaleTimeString();
+  });
+  panel.querySelector("#cmu-close").addEventListener("click", () => { panel.remove(); style.remove(); });
+  panel.querySelector("#cmu-refresh").addEventListener("click", () => {
+    const status = document.getElementById("cmu-status");
+    if (status) status.textContent = "Refresh: kirim pesan baru ke Claude";
+    render();
+  });
+  const head = panel.querySelector(".top");
+  let drag = null;
+  head.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button")) return;
+    const r = panel.getBoundingClientRect();
+    drag = {x:e.clientX-r.left,y:e.clientY-r.top};
+    head.setPointerCapture(e.pointerId);
+  });
+  head.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    panel.style.left = Math.max(0, e.clientX-drag.x) + "px";
+    panel.style.top = Math.max(0, e.clientY-drag.y) + "px";
+    panel.style.right = "auto";
+    panel.style.bottom = "auto";
+  });
+  head.addEventListener("pointerup", () => { drag = null; });
+  setInterval(render, 1000);
+  window.__cmuPanel = {render};
+})();
