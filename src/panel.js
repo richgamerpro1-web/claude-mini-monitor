@@ -59,7 +59,7 @@
   let settings = {...DEFAULT_SETTINGS};
   let fired = {};
   let toastTimer = null;
-  let evidenceCurrent = {id:null,route:null,via:null,startAt:0,firstActivityAt:0,lastActivityAt:0,quotaAt:0,endAt:0,activityCount:0,byteCount:0,frameCount:0,outcome:null};
+  let evidenceCurrent = {id:null,route:null,via:null,startAt:0,firstActivityAt:0,lastActivityAt:0,quotaAt:0,quotaActivityCount:0,endAt:0,activityCount:0,byteCount:0,frameCount:0,outcome:null};
   let evidenceLog = [];
   let savedPosition = null;
   try { savedPosition = JSON.parse(localStorage.getItem(POSITION_KEY) || "null"); } catch {}
@@ -180,8 +180,11 @@
     } else if(evidenceCurrent.endAt && evidenceCurrent.outcome!=="stream-ended") {
       verdict="Pembacaan stream berhenti karena "+(evidenceCurrent.outcome||"status tidak diketahui")+". Ini bukan bukti akhir respons normal.";
     } else if(evidenceCurrent.endAt && evidenceCurrent.quotaAt) {
-      if(evidenceCurrent.quotaAt<=evidenceCurrent.endAt) verdict="TERBUKTI: metadata kuota diterima sebelum stream respons berakhir (T2 < T3), selisih "+(evidenceCurrent.endAt-evidenceCurrent.quotaAt)+" ms.";
-      else verdict="T2 tercatat setelah waktu akhir stream. Periksa urutan log dan jalur transport.";
+      if(evidenceCurrent.quotaActivityCount>0 && evidenceCurrent.quotaActivityCount<evidenceCurrent.activityCount) {
+        verdict="TERBUKTI: metadata kuota muncul pada chunk "+evidenceCurrent.quotaActivityCount+", lalu "+(evidenceCurrent.activityCount-evidenceCurrent.quotaActivityCount)+" chunk berikutnya tiba sebelum body stream berakhir.";
+      } else {
+        verdict="BELUM TERBUKTI: metadata kuota berada pada chunk terakhir yang dibaca. Urutannya tidak membuktikan kuota tiba sebelum stream selesai.";
+      }
     } else if(evidenceCurrent.endAt && !evidenceCurrent.quotaAt) {
       verdict="Stream respons berakhir tanpa metadata kuota resmi yang tertangkap pada respons ini.";
     } else if(evidenceCurrent.quotaAt && route==="timeline") {
@@ -198,7 +201,7 @@
   function receiveEvidence(d) {
     const at=Number(d.at)||Date.now();
     if(d.type==="evidence-start") {
-      evidenceCurrent={id:d.id,route:d.route||null,via:d.via||null,startAt:at,firstActivityAt:0,lastActivityAt:0,quotaAt:0,endAt:0,activityCount:0,byteCount:0,frameCount:0,outcome:null};
+      evidenceCurrent={id:d.id,route:d.route||null,via:d.via||null,startAt:at,firstActivityAt:0,lastActivityAt:0,quotaAt:0,quotaActivityCount:0,endAt:0,activityCount:0,byteCount:0,frameCount:0,outcome:null};
       pushEvidenceLog("T0 · permintaan terdeteksi",at,(d.route||"route")+" / "+(d.via||"transport"));
       return;
     }
@@ -216,8 +219,12 @@
       return;
     }
     if(d.type==="evidence-quota") {
-      if(d.id && evidenceCurrent.id===d.id) evidenceCurrent.quotaAt=at;
-      else evidenceCurrent={...evidenceCurrent,id:d.id||null,route:d.route||evidenceCurrent.route,quotaAt:at};
+      if(d.id && evidenceCurrent.id===d.id) {
+        evidenceCurrent.quotaAt=at;
+        evidenceCurrent.quotaActivityCount=Number(d.activityCount)||0;
+      } else {
+        evidenceCurrent={...evidenceCurrent,id:d.id||null,route:d.route||evidenceCurrent.route,quotaAt:at,quotaActivityCount:Number(d.activityCount)||0};
+      }
       pushEvidenceLog("T2 · metadata kuota resmi diterima",at,d.source||"limit event");
       return;
     }
@@ -493,7 +500,7 @@
     } catch { showToast("Gagal menyalin otomatis. Buka log di bawah dan salin manual.","medium"); }
   });
   $("#cmu-evidence-clear").addEventListener("click",() => {
-    evidenceCurrent={id:null,route:null,via:null,startAt:0,firstActivityAt:0,lastActivityAt:0,quotaAt:0,endAt:0,activityCount:0,byteCount:0,frameCount:0,outcome:null};
+    evidenceCurrent={id:null,route:null,via:null,startAt:0,firstActivityAt:0,lastActivityAt:0,quotaAt:0,quotaActivityCount:0,endAt:0,activityCount:0,byteCount:0,frameCount:0,outcome:null};
     evidenceLog=[]; saveEvidence(); renderEvidence();
     showToast("Log bukti dihapus.","ok");
   });
