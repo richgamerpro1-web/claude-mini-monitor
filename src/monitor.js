@@ -222,8 +222,11 @@
       if(d.id && evidenceCurrent.id===d.id) {
         evidenceCurrent.quotaAt=at;
         evidenceCurrent.quotaActivityCount=Number(d.activityCount)||0;
+        evidenceCurrent.activityCount=Number(d.activityCount)||evidenceCurrent.activityCount;
+        evidenceCurrent.byteCount=Number(d.byteCount)||evidenceCurrent.byteCount;
+        evidenceCurrent.frameCount=Number(d.frameCount)||evidenceCurrent.frameCount;
       } else {
-        evidenceCurrent={...evidenceCurrent,id:d.id||null,route:d.route||evidenceCurrent.route,quotaAt:at,quotaActivityCount:Number(d.activityCount)||0};
+        evidenceCurrent={...evidenceCurrent,id:d.id||null,route:d.route||evidenceCurrent.route,quotaAt:at,quotaActivityCount:Number(d.activityCount)||0,activityCount:Number(d.activityCount)||0,byteCount:Number(d.byteCount)||0,frameCount:Number(d.frameCount)||0};
       }
       pushEvidenceLog("T2 · metadata kuota resmi diterima",at,d.source||"limit event");
       return;
@@ -685,7 +688,7 @@
     const current=activeEvidence;
     const at=Date.now();
     if(current) current.quotaAt=at;
-    notify('evidence-quota',{id:current?current.id:null,route,source,at,startAt:current?current.startAt:0,firstActivityAt:current?current.firstActivityAt:0,lastActivityAt:current?current.lastActivityAt:0,activityCount:current?current.activityCount:0,via:current?current.via:'unmatched'});
+    notify('evidence-quota',{id:current?current.id:null,route,source,at,startAt:current?current.startAt:0,firstActivityAt:current?current.firstActivityAt:0,lastActivityAt:current?current.lastActivityAt:0,activityCount:current?current.activityCount:0,byteCount:current?current.byteCount:0,frameCount:current?current.frameCount:0,via:current?current.via:'unmatched'});
   }
 
   function endEvidence(route,outcome) {
