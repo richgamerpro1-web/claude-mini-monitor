@@ -1,6 +1,6 @@
 (() => {
   const ID = "cmu-monitor-panel";
-  document.getElementById(ID)?.remove();
+  if (document.getElementById(ID)) return;
   const styleId = "cmu-monitor-style";
   document.getElementById(styleId)?.remove();
   const style = document.createElement("style");
@@ -31,9 +31,11 @@
   const ALERTS_KEY = "cmu_usage_alerts_v1";
   const POSITION_KEY = "cmu_panel_position_v1";
   const MINIMIZED_KEY = "cmu_panel_minimized_v1";
+  const SETTINGS_OPEN_KEY = "cmu_settings_open_v1";
   const DEFAULT_SETTINGS = { medium: 50, danger: 80, autoDangerPrompt: false, dangerPrompt: "" };
   let latest = {session:null,weekly:null};
   let cachedAt = 0;
+  let cachedOnly = false;
   let settings = {...DEFAULT_SETTINGS};
   let fired = {};
   let toastTimer = null;
@@ -57,7 +59,7 @@
 
   try {
     const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-    if (saved && saved.limits) { latest = saved.limits; cachedAt = Number(saved.savedAt) || 0; }
+    if (saved && saved.limits) { latest = saved.limits; cachedAt = Number(saved.savedAt) || 0; cachedOnly = true; }
   } catch {}
   try {
     const savedSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
@@ -69,6 +71,12 @@
   } catch {}
 
   const $ = (selector) => panel.querySelector(selector);
+  let settingsOpen = false;
+  try { settingsOpen = localStorage.getItem(SETTINGS_OPEN_KEY) === "1"; } catch {}
+  if (settingsOpen) {
+    $("#cmu-settings").hidden = false;
+    $("#cmu-settings-toggle").textContent = "Tutup pengaturan";
+  }
   const clamp = (n,min,max) => Math.max(min,Math.min(max,Math.round(Number(n)||min)));
   function saveFired() {
     const keys = Object.keys(fired);
@@ -106,7 +114,9 @@
   }
   function fmt(ms) {
     if (!Number.isFinite(ms) || ms <= 0) return "—";
-    const s = Math.max(0,Math.floor((ms-Date.now())/1000));
+    const remaining = ms-Date.now();
+    if (remaining <= 0) return "Sudah reset · menunggu data baru";
+    const s = Math.floor(remaining/1000);
     const d = Math.floor(s/86400),h = Math.floor(s%86400/3600),m = Math.floor(s%3600/60);
     return d ? d+"h "+h+"j" : h ? h+"j "+m+"m" : m+"m "+(s%60)+"d";
   }
@@ -120,17 +130,21 @@
       return;
     }
     const pct = Math.max(0,Math.min(100,Number(value.percentage)));
-    el.querySelector(".pct").textContent = pct+"%";
+    const resetTime = Number(value.resetTime);
+    const expired = Number.isFinite(resetTime) && resetTime <= Date.now();
+    el.querySelector(".pct").textContent = pct+"%"+(cachedOnly && expired ? " · data lama" : "");
     el.querySelector(".fill").style.width = pct+"%";
     el.querySelector(".fill").style.background = pct >= settings.danger ? "#ff6868" : pct >= settings.medium ? "#e9b95b" : "#66c58a";
-    el.querySelector(".sub").textContent = (cachedAt ? "Data tersimpan · " : "")+"Reset dalam: "+fmt(Number(value.resetTime));
+    el.querySelector(".sub").textContent = cachedOnly
+      ? "Data tersimpan · "+(expired ? "periode reset sudah lewat; tunggu respons baru" : "bukan pembacaan live")
+      : (expired ? "Periode reset sudah lewat; tunggu respons baru" : "Reset dalam: "+fmt(resetTime));
   }
   function render() {
     renderOne("session",latest.session);
     renderOne("weekly",latest.weekly);
     if (cachedAt) {
       const status = $("#cmu-status");
-      if (status && status.textContent === "Aktif · tunggu respons Claude") status.textContent = "Data terakhir · "+new Date(cachedAt).toLocaleString();
+      if (status && cachedOnly && status.textContent === "Aktif · tunggu respons Claude") status.textContent = "Data tersimpan · bukan data live · "+new Date(cachedAt).toLocaleString();
     }
   }
   function fillSettings() {
@@ -248,6 +262,7 @@
     if (d.type==="stream-limits") {
       latest = d.limits || latest;
       cachedAt = Date.now();
+      cachedOnly = false;
       try { localStorage.setItem(CACHE_KEY,JSON.stringify({limits:latest,savedAt:cachedAt,orgId:d.orgId||null})); } catch {}
       render();
       if (status) status.textContent = "Data asli diterima · "+new Date().toLocaleTimeString();
@@ -275,11 +290,13 @@
     $("#cmu-close").setAttribute("aria-label", minimized ? "Expand" : "Minimize");
     $("#cmu-close").title = minimized ? "Buka panel" : "Minimalkan panel";
     try { localStorage.setItem(MINIMIZED_KEY,minimized ? "1" : "0"); } catch {}
+    persistPanelState();
   });
   $("#cmu-settings-toggle").addEventListener("click",() => {
     const box = $("#cmu-settings");
     box.hidden = !box.hidden;
     $("#cmu-settings-toggle").textContent = box.hidden ? "Pengaturan" : "Tutup pengaturan";
+    try { localStorage.setItem(SETTINGS_OPEN_KEY,box.hidden ? "0" : "1"); } catch {}
   });
   $("#cmu-save").addEventListener("click",saveSettings);
   const head = panel.querySelector(".top");
@@ -298,11 +315,27 @@
     panel.style.bottom = "auto";
     if (save) { try { localStorage.setItem(POSITION_KEY,JSON.stringify(pos)); } catch {} }
   }
+  function persistPanelState() {
+    try {
+      const r = panel.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        const maxLeft = Math.max(0,window.innerWidth-r.width);
+        const maxTop = Math.max(0,window.innerHeight-Math.min(r.height,64));
+        localStorage.setItem(POSITION_KEY,JSON.stringify({
+          left:Math.max(0,Math.min(maxLeft,r.left)),
+          top:Math.max(0,Math.min(maxTop,r.top))
+        }));
+      }
+      localStorage.setItem(MINIMIZED_KEY,panel.dataset.minimized === "true" ? "1" : "0");
+      localStorage.setItem(SETTINGS_OPEN_KEY,$("#cmu-settings") && !$("#cmu-settings").hidden ? "1" : "0");
+    } catch {}
+  }
   function finishDrag() {
     if (!drag) return;
     drag = null;
     const r = panel.getBoundingClientRect();
     clampPanelPosition(r.left,r.top,true);
+    persistPanelState();
   }
   head.addEventListener("pointerdown",(e) => {
     if (e.target.closest("button")) return;
@@ -329,5 +362,10 @@
   fillSettings();
   render();
   setInterval(render,1000);
+  window.addEventListener("pagehide",persistPanelState);
+  document.addEventListener("visibilitychange",() => {
+    if (document.visibilityState === "hidden") persistPanelState();
+  });
+  window.addEventListener("pageshow",() => render());
   window.__cmuPanel = {render,settings};
 })();
