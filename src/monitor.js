@@ -7,6 +7,7 @@
   style.id = styleId;
   style.textContent = '#cmu-monitor-panel{position:fixed;z-index:2147483647;right:12px;bottom:18px;width:min(320px,calc(100vw - 24px));max-height:82vh;overflow:auto;background:#17191f;color:#f5f5f5;border:1px solid #454955;border-radius:13px;box-shadow:0 8px 30px #0008;font:13px/1.4 Arial,sans-serif;padding:12px;box-sizing:border-box}#cmu-monitor-panel *{box-sizing:border-box}#cmu-monitor-panel .top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:14px}#cmu-monitor-panel button{background:#303541;color:#fff;border:0;border-radius:7px;padding:6px 9px;font-size:12px}#cmu-monitor-panel input,#cmu-monitor-panel textarea{width:100%;background:#222630;color:#fff;border:1px solid #4b5261;border-radius:7px;padding:7px;font:12px Arial,sans-serif}#cmu-monitor-panel textarea{min-height:72px;resize:vertical}#cmu-monitor-panel label{display:block;color:#d9dde6;font-size:11px;margin:8px 0 4px}#cmu-monitor-panel .metric{margin-top:12px}#cmu-monitor-panel .line{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}#cmu-monitor-panel .pct{font-weight:700;font-variant-numeric:tabular-nums}#cmu-monitor-panel .track{height:7px;background:#343945;border-radius:9px;overflow:hidden}#cmu-monitor-panel .fill{height:100%;width:0;background:#66c58a;border-radius:9px;transition:width .2s}#cmu-monitor-panel .sub{color:#aeb4c0;font-size:11px;margin-top:5px}#cmu-monitor-panel .foot{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:12px;color:#aeb4c0;font-size:10px}#cmu-monitor-panel .settings{border-top:1px solid #3b414e;margin-top:10px;padding-top:9px}#cmu-monitor-panel .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#cmu-monitor-panel .check{display:flex;align-items:center;gap:7px;margin:9px 0}#cmu-monitor-panel .check input{width:auto}#cmu-monitor-panel .hint{font-size:10px;color:#aeb4c0;line-height:1.45;margin-top:7px}#cmu-monitor-panel .toast{display:none;margin-top:10px;padding:8px;border-radius:8px;background:#303541;color:#fff;font-size:11px;overflow-wrap:anywhere}#cmu-monitor-panel .toast.medium{border-left:3px solid #e9b95b}#cmu-monitor-panel .toast.danger{border-left:3px solid #ff6868}#cmu-monitor-panel .toast.ok{border-left:3px solid #66c58a}#cmu-monitor-panel .settings[hidden]{display:none!important}#cmu-monitor-panel .top{touch-action:none;cursor:move;user-select:none;-webkit-user-select:none}#cmu-monitor-panel .top button{touch-action:manipulation;cursor:pointer}#cmu-monitor-panel[data-minimized="true"]> :not(.top){display:none!important}#cmu-monitor-panel #cmu-status{overflow-wrap:anywhere}';
   style.textContent += '#cmu-monitor-panel{resize:both;min-width:190px;min-height:42px;max-width:calc(100vw - 12px);max-height:88vh}#cmu-monitor-panel .top{gap:4px}#cmu-monitor-panel .tools{display:flex;align-items:center;gap:3px}#cmu-monitor-panel .tools button{min-width:25px;padding:5px 6px;font-size:12px;line-height:1}#cmu-monitor-panel #cmu-compact{display:none;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}#cmu-monitor-panel #cmu-compact button{padding:4px 7px}#cmu-monitor-panel[data-view="compact"]{width:178px!important;min-width:150px;max-height:54px!important;height:auto!important;padding:8px 9px;resize:none;overflow:hidden}#cmu-monitor-panel[data-view="compact"] .top,#cmu-monitor-panel[data-view="compact"]>.metric,#cmu-monitor-panel[data-view="compact"]>.foot,#cmu-monitor-panel[data-view="compact"]>.settings,#cmu-monitor-panel[data-view="compact"]>.toast{display:none!important}#cmu-monitor-panel[data-view="compact"] #cmu-compact{display:flex}#cmu-monitor-panel[data-maximized="true"]{width:92vw!important;max-height:88vh!important;height:auto!important;resize:none}#cmu-monitor-panel[data-minimized="true"]{width:auto!important;min-width:0;max-height:none!important;height:auto!important;resize:none;padding:7px 9px}#cmu-monitor-panel[data-minimized="true"]> :not(.top){display:none!important}#cmu-monitor-panel[data-minimized="true"] .top{display:flex!important}#cmu-monitor-panel[data-minimized="true"] .tools #cmu-smaller,#cmu-monitor-panel[data-minimized="true"] .tools #cmu-larger,#cmu-monitor-panel[data-minimized="true"] .tools #cmu-view-toggle,#cmu-monitor-panel[data-minimized="true"] .tools #cmu-maximize{display:none!important}#cmu-monitor-panel .top,#cmu-monitor-panel #cmu-compact{touch-action:none;user-select:none;-webkit-user-select:none}';
+  style.textContent += '#cmu-monitor-panel[data-view="compact"]>.evidence{display:none!important}#cmu-monitor-panel .evidence{border-top:1px solid #3b414e;margin-top:10px;padding-top:9px}#cmu-monitor-panel .evidence[hidden]{display:none!important}#cmu-monitor-panel .evidence-row{display:flex;justify-content:space-between;gap:8px;margin:5px 0;font-size:11px}#cmu-monitor-panel .evidence-row span{color:#aeb4c0}#cmu-monitor-panel .evidence-row b{font-variant-numeric:tabular-nums;text-align:right}#cmu-monitor-panel .evidence-verdict{margin-top:8px;padding:8px;border-radius:7px;background:#222630;font-size:11px;line-height:1.45}#cmu-monitor-panel .evidence-log{max-height:112px;overflow:auto;margin-top:7px;color:#c4cad4;font-size:10px;white-space:pre-wrap;overflow-wrap:anywhere}#cmu-monitor-panel .evidence-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}#cmu-monitor-panel .evidence-hint{color:#aeb4c0;font-size:10px;margin-top:7px;line-height:1.4}';
   document.documentElement.appendChild(style);
   const panel = document.createElement("section");
   panel.id = ID;
@@ -15,7 +16,19 @@
     '<div id="cmu-compact"><span>5j <b id="cmu-mini-session">—</b></span><span>7h <b id="cmu-mini-weekly">—</b></span><button id="cmu-compact-expand" title="Buka dashboard lengkap">↗</button></div>',
     '<div class="metric" data-k="session"><div class="line"><span>5 jam</span><span class="pct">Menunggu data</span></div><div class="track"><div class="fill"></div></div><div class="sub">Reset: —</div></div>',
     '<div class="metric" data-k="weekly"><div class="line"><span>Mingguan (7 hari)</span><span class="pct">Menunggu data</span></div><div class="track"><div class="fill"></div></div><div class="sub">Reset: —</div></div>',
-    '<div class="foot"><span id="cmu-status">Aktif · tunggu respons Claude</span><button id="cmu-settings-toggle">Pengaturan</button></div>',
+    '<div class="foot"><span id="cmu-status">Aktif · tunggu respons Claude</span><div style="display:flex;gap:5px"><button id="cmu-evidence-toggle">Bukti</button><button id="cmu-settings-toggle">Pengaturan</button></div></div>',
+    '<div id="cmu-evidence" class="evidence" hidden>',
+    '<b>Bukti Mode · waktu lokal browser</b>',
+    '<div class="evidence-row"><span>T0 · Permintaan</span><b id="cmu-evidence-t0">—</b></div>',
+    '<div class="evidence-row"><span>T1 · Aktivitas pertama</span><b id="cmu-evidence-t1">—</b></div>',
+    '<div class="evidence-row"><span>T2 · Kuota resmi diterima</span><b id="cmu-evidence-t2">—</b></div>',
+    '<div class="evidence-row"><span>T3 · Stream berakhir</span><b id="cmu-evidence-t3">—</b></div>',
+    '<div class="evidence-row"><span>Aktivitas teramati</span><b id="cmu-evidence-count">0</b></div>',
+    '<div id="cmu-evidence-verdict" class="evidence-verdict">Belum ada pengujian. Kirim pesan Claude untuk merekam peristiwa.</div>',
+    '<div id="cmu-evidence-log" class="evidence-log">Belum ada catatan.</div>',
+    '<div class="evidence-actions"><button id="cmu-evidence-copy">Salin log</button><button id="cmu-evidence-clear">Hapus log</button></div>',
+    '<div class="evidence-hint">T1 adalah chunk/frame transport yang terdeteksi, bukan hitungan token. T2 adalah waktu browser menerima metadata kuota resmi. Pada StreamTimeline yang persisten, T3 per balasan bisa tidak tersedia.</div>',
+    '</div>',
     '<div id="cmu-settings" class="settings" hidden>',
     '<div class="two"><div><label for="cmu-medium">Medium (%)</label><input id="cmu-medium" type="number" min="1" max="99" step="1" value="50"></div><div><label for="cmu-danger">Danger (%)</label><input id="cmu-danger" type="number" min="2" max="100" step="1" value="80"></div></div>',
     '<label class="check"><input id="cmu-auto-danger" type="checkbox"> Aktifkan Auto Prompt saat Danger</label>',
@@ -37,6 +50,8 @@
   const VIEW_KEY = "cmu_view_mode_v1";
   const SIZE_KEY = "cmu_size_step_v1";
   const MAXIMIZED_KEY = "cmu_maximized_v1";
+  const EVIDENCE_OPEN_KEY = "cmu_evidence_open_v1";
+  const EVIDENCE_KEY = "cmu_evidence_log_v1";
   const DEFAULT_SETTINGS = { medium: 50, danger: 80, autoDangerPrompt: false, dangerPrompt: "" };
   let latest = {session:null,weekly:null};
   let cachedAt = 0;
@@ -44,6 +59,8 @@
   let settings = {...DEFAULT_SETTINGS};
   let fired = {};
   let toastTimer = null;
+  let evidenceCurrent = {id:null,route:null,via:null,startAt:0,firstActivityAt:0,lastActivityAt:0,quotaAt:0,endAt:0,activityCount:0,byteCount:0,frameCount:0,outcome:null};
+  let evidenceLog = [];
   let savedPosition = null;
   try { savedPosition = JSON.parse(localStorage.getItem(POSITION_KEY) || "null"); } catch {}
   if (savedPosition && Number.isFinite(Number(savedPosition.left)) && Number.isFinite(Number(savedPosition.top))) {
@@ -78,13 +95,26 @@
     const savedAlerts = JSON.parse(localStorage.getItem(ALERTS_KEY) || "{}");
     if (savedAlerts && typeof savedAlerts === "object") fired = savedAlerts;
   } catch {}
+  try {
+    const savedEvidence = JSON.parse(localStorage.getItem(EVIDENCE_KEY) || "null");
+    if (savedEvidence && typeof savedEvidence === "object") {
+      if (savedEvidence.current && typeof savedEvidence.current === "object") evidenceCurrent = {...evidenceCurrent,...savedEvidence.current};
+      if (Array.isArray(savedEvidence.events)) evidenceLog = savedEvidence.events.slice(-60);
+    }
+  } catch {}
 
   const $ = (selector) => panel.querySelector(selector);
   let settingsOpen = false;
+  let evidenceOpen = false;
   try { settingsOpen = localStorage.getItem(SETTINGS_OPEN_KEY) === "1"; } catch {}
+  try { evidenceOpen = localStorage.getItem(EVIDENCE_OPEN_KEY) === "1"; } catch {}
   if (settingsOpen) {
     $("#cmu-settings").hidden = false;
     $("#cmu-settings-toggle").textContent = "Tutup pengaturan";
+  }
+  if (evidenceOpen) {
+    $("#cmu-evidence").hidden = false;
+    $("#cmu-evidence-toggle").textContent = "Tutup bukti";
   }
   const clamp = (n,min,max) => Math.max(min,Math.min(max,Math.round(Number(n)||min)));
   function saveFired() {
@@ -120,6 +150,90 @@
     el.style.display = "block";
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { if (el.isConnected) el.style.display = "none"; },6500);
+  }
+  function evidenceTime(value) {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 ? new Date(n).toLocaleTimeString() : "—";
+  }
+  function saveEvidence() {
+    try { localStorage.setItem(EVIDENCE_KEY,JSON.stringify({current:evidenceCurrent,events:evidenceLog.slice(-60)})); } catch {}
+  }
+  function pushEvidenceLog(label,at,detail) {
+    evidenceLog.push({label,at:Number(at)||Date.now(),detail:detail||""});
+    if(evidenceLog.length>60) evidenceLog=evidenceLog.slice(-60);
+    saveEvidence();
+    renderEvidence();
+  }
+  function renderEvidence() {
+    $("#cmu-evidence-t0").textContent=evidenceTime(evidenceCurrent.startAt);
+    $("#cmu-evidence-t1").textContent=evidenceTime(evidenceCurrent.firstActivityAt);
+    $("#cmu-evidence-t2").textContent=evidenceTime(evidenceCurrent.quotaAt);
+    $("#cmu-evidence-t3").textContent=evidenceTime(evidenceCurrent.endAt);
+    const count=evidenceCurrent.activityCount||0;
+    const frames=evidenceCurrent.frameCount||0;
+    const bytes=evidenceCurrent.byteCount||0;
+    $("#cmu-evidence-count").textContent=count+" event/chunk · "+frames+" frame · "+bytes+" byte";
+    const route=evidenceCurrent.route;
+    let verdict="Belum ada pengujian. Kirim pesan Claude untuk merekam peristiwa.";
+    if(evidenceCurrent.endAt && evidenceCurrent.via==="xhr-send") {
+      verdict="Jalur XHR menyediakan body setelah respons selesai. Urutan T2/T3 di sini bukan bukti pembaruan kuota saat generasi berlangsung.";
+    } else if(evidenceCurrent.endAt && evidenceCurrent.outcome!=="stream-ended") {
+      verdict="Pembacaan stream berhenti karena "+(evidenceCurrent.outcome||"status tidak diketahui")+". Ini bukan bukti akhir respons normal.";
+    } else if(evidenceCurrent.endAt && evidenceCurrent.quotaAt) {
+      if(evidenceCurrent.quotaAt<=evidenceCurrent.endAt) verdict="TERBUKTI: metadata kuota diterima sebelum stream respons berakhir (T2 < T3), selisih "+(evidenceCurrent.endAt-evidenceCurrent.quotaAt)+" ms.";
+      else verdict="T2 tercatat setelah waktu akhir stream. Periksa urutan log dan jalur transport.";
+    } else if(evidenceCurrent.endAt && !evidenceCurrent.quotaAt) {
+      verdict="Stream respons berakhir tanpa metadata kuota resmi yang tertangkap pada respons ini.";
+    } else if(evidenceCurrent.quotaAt && route==="timeline") {
+      verdict="Metadata kuota resmi diterima. StreamTimeline tetap dapat terbuka untuk sinkronisasi, jadi T3 per balasan tidak bisa dipastikan dari penutupan koneksi.";
+    } else if(evidenceCurrent.firstActivityAt) {
+      verdict="T1 terdeteksi. Menunggu metadata kuota resmi (T2) atau akhir stream respons (T3).";
+    } else if(evidenceCurrent.startAt) {
+      verdict="T0 terdeteksi. Menunggu aktivitas stream pertama (T1). Jalur: "+(evidenceCurrent.via||"tidak diketahui")+".";
+    }
+    $("#cmu-evidence-verdict").textContent=verdict;
+    const recent=evidenceLog.slice(-8).map(item=>"["+evidenceTime(item.at)+"] "+item.label+(item.detail?" · "+item.detail:""));
+    $("#cmu-evidence-log").textContent=recent.length?recent.join("\n"):"Belum ada catatan.";
+  }
+  function receiveEvidence(d) {
+    const at=Number(d.at)||Date.now();
+    if(d.type==="evidence-start") {
+      evidenceCurrent={id:d.id,route:d.route||null,via:d.via||null,startAt:at,firstActivityAt:0,lastActivityAt:0,quotaAt:0,endAt:0,activityCount:0,byteCount:0,frameCount:0,outcome:null};
+      pushEvidenceLog("T0 · permintaan terdeteksi",at,(d.route||"route")+" / "+(d.via||"transport"));
+      return;
+    }
+    if(d.type==="evidence-activity") {
+      if(evidenceCurrent.id!==d.id) return;
+      evidenceCurrent.firstActivityAt=evidenceCurrent.firstActivityAt||Number(d.firstActivityAt)||at;
+      evidenceCurrent.lastActivityAt=Number(d.lastActivityAt)||at;
+      evidenceCurrent.activityCount=Number(d.activityCount)||evidenceCurrent.activityCount;
+      evidenceCurrent.byteCount=Number(d.byteCount)||evidenceCurrent.byteCount;
+      evidenceCurrent.frameCount=Number(d.frameCount)||evidenceCurrent.frameCount;
+      if(evidenceCurrent.activityCount===1 || at-Number(evidenceCurrent.lastLogAt||0)>=2500) {
+        evidenceCurrent.lastLogAt=at;
+        pushEvidenceLog("T1/aktivitas stream",at,(d.kind||"aktivitas")+" · "+evidenceCurrent.activityCount+" teramati");
+      } else { saveEvidence(); renderEvidence(); }
+      return;
+    }
+    if(d.type==="evidence-quota") {
+      if(d.id && evidenceCurrent.id===d.id) evidenceCurrent.quotaAt=at;
+      else evidenceCurrent={...evidenceCurrent,id:d.id||null,route:d.route||evidenceCurrent.route,quotaAt:at};
+      pushEvidenceLog("T2 · metadata kuota resmi diterima",at,d.source||"limit event");
+      return;
+    }
+    if(d.type==="evidence-end") {
+      if(d.id && evidenceCurrent.id!==d.id) return;
+      if(d.outcome==="superseded-by-new-request") {
+        pushEvidenceLog("Aktivitas sebelumnya digantikan",at,"permintaan baru terdeteksi; tidak dihitung sebagai T3");
+        return;
+      }
+      evidenceCurrent.endAt=at;
+      evidenceCurrent.outcome=d.outcome||"stream-ended";
+      evidenceCurrent.activityCount=Number(d.activityCount)||evidenceCurrent.activityCount;
+      evidenceCurrent.byteCount=Number(d.byteCount)||evidenceCurrent.byteCount;
+      evidenceCurrent.frameCount=Number(d.frameCount)||evidenceCurrent.frameCount;
+      pushEvidenceLog("T3 · stream berakhir",at,evidenceCurrent.outcome);
+    }
   }
   function fmt(ms) {
     if (!Number.isFinite(ms) || ms <= 0) return "—";
@@ -280,6 +394,8 @@
       render();
       if (status) status.textContent = "Data asli diterima · "+new Date().toLocaleTimeString();
       evaluateThresholds(d.orgId || null);
+    } else if (d.type==="evidence-start" || d.type==="evidence-activity" || d.type==="evidence-quota" || d.type==="evidence-end") {
+      receiveEvidence(d);
     } else if (d.type==="monitor-ready") {
       if (status) status.textContent = "Siap · fetch "+(d.fetchHook?"OK":"—")+" · body "+(d.responseBodyHook?"OK":"—")+" · XHR "+(d.xhrHook?"OK":"—");
     } else if (d.type==="request-seen") {
@@ -357,6 +473,30 @@
     $("#cmu-settings-toggle").textContent = box.hidden ? "Pengaturan" : "Tutup pengaturan";
     try { localStorage.setItem(SETTINGS_OPEN_KEY,box.hidden ? "0" : "1"); } catch {}
   });
+  $("#cmu-evidence-toggle").addEventListener("click",() => {
+    const box=$("#cmu-evidence");
+    box.hidden=!box.hidden;
+    $("#cmu-evidence-toggle").textContent=box.hidden?"Bukti":"Tutup bukti";
+    try { localStorage.setItem(EVIDENCE_OPEN_KEY,box.hidden?"0":"1"); } catch {}
+  });
+  $("#cmu-evidence-copy").addEventListener("click",async () => {
+    const data=JSON.stringify({current:evidenceCurrent,events:evidenceLog},null,2);
+    try {
+      if(navigator.clipboard?.writeText) await navigator.clipboard.writeText(data);
+      else {
+        const area=document.createElement("textarea");
+        area.value=data; panel.appendChild(area); area.select();
+        const copied=document.execCommand("copy"); area.remove();
+        if(!copied) throw new Error("copy-unavailable");
+      }
+      showToast("Log bukti berhasil disalin.","ok");
+    } catch { showToast("Gagal menyalin otomatis. Buka log di bawah dan salin manual.","medium"); }
+  });
+  $("#cmu-evidence-clear").addEventListener("click",() => {
+    evidenceCurrent={id:null,route:null,via:null,startAt:0,firstActivityAt:0,lastActivityAt:0,quotaAt:0,endAt:0,activityCount:0,byteCount:0,frameCount:0,outcome:null};
+    evidenceLog=[]; saveEvidence(); renderEvidence();
+    showToast("Log bukti dihapus.","ok");
+  });
   $("#cmu-save").addEventListener("click",saveSettings);
   const head = panel.querySelector(".top");
   const compactHandle = panel.querySelector("#cmu-compact");
@@ -388,6 +528,7 @@
       }
       localStorage.setItem(MINIMIZED_KEY,panel.dataset.minimized === "true" ? "1" : "0");
       localStorage.setItem(SETTINGS_OPEN_KEY,$("#cmu-settings") && !$("#cmu-settings").hidden ? "1" : "0");
+      localStorage.setItem(EVIDENCE_OPEN_KEY,$("#cmu-evidence") && !$("#cmu-evidence").hidden ? "1" : "0");
       localStorage.setItem(VIEW_KEY,panel.dataset.view === "compact" ? "compact" : "full");
       localStorage.setItem(SIZE_KEY,String(sizeStep));
       localStorage.setItem(MAXIMIZED_KEY,panel.dataset.maximized === "true" ? "1" : "0");
@@ -428,13 +569,14 @@
   }
   fillSettings();
   render();
+  renderEvidence();
   setInterval(render,1000);
   window.addEventListener("pagehide",persistPanelState);
   document.addEventListener("visibilitychange",() => {
     if (document.visibilityState === "hidden") persistPanelState();
   });
   window.addEventListener("pageshow",() => render());
-  window.__cmuPanel = {render,settings};
+  window.__cmuPanel = {render,settings,renderEvidence};
 })();
 /* ─── Claude Usage Monitor: page-world limit reader ──────────────────────────
  * Runs in claude.ai's own JavaScript world, and only after the user turns on
@@ -504,10 +646,55 @@
     window.postMessage({ source: 'claude-usage-monitor', type, ...extra }, location.origin);
   }
 
+  // Evidence mode stores transport timing only, never prompts or reply content.
+  let evidenceSerial = 0;
+  let activeEvidence = null;
+
+  function beginEvidence(route, via) {
+    const at = Date.now();
+    if (activeEvidence && !activeEvidence.endAt) {
+      notify('evidence-end', {id:activeEvidence.id,route:activeEvidence.route,at,outcome:'superseded-by-new-request'});
+    }
+    activeEvidence = {id:++evidenceSerial,route,via:via||'unknown',startAt:at,firstActivityAt:0,lastActivityAt:0,lastNotifyAt:0,activityCount:0,byteCount:0,frameCount:0,quotaAt:0,endAt:0};
+    notify('evidence-start',{id:activeEvidence.id,route,via:activeEvidence.via,at});
+  }
+
+  function evidenceActivity(route,kind,bytes) {
+    const current=activeEvidence;
+    if(!current || current.route!==route) return;
+    const at=Date.now();
+    if(!current.firstActivityAt) current.firstActivityAt=at;
+    current.lastActivityAt=at;
+    current.activityCount++;
+    current.byteCount+=Math.max(0,Number(bytes)||0);
+    if(kind==='reply-frame') current.frameCount++;
+    if(!current.lastNotifyAt || at-current.lastNotifyAt>=700 || current.activityCount===1) {
+      current.lastNotifyAt=at;
+      notify('evidence-activity',{id:current.id,route,kind,at,firstActivityAt:current.firstActivityAt,lastActivityAt:current.lastActivityAt,activityCount:current.activityCount,byteCount:current.byteCount,frameCount:current.frameCount,via:current.via});
+    }
+  }
+
+  function evidenceQuota(route,source) {
+    const current=activeEvidence;
+    const at=Date.now();
+    if(current) current.quotaAt=at;
+    notify('evidence-quota',{id:current?current.id:null,route,source,at,startAt:current?current.startAt:0,firstActivityAt:current?current.firstActivityAt:0,lastActivityAt:current?current.lastActivityAt:0,activityCount:current?current.activityCount:0,via:current?current.via:'unmatched'});
+  }
+
+  function endEvidence(route,outcome) {
+    const current=activeEvidence;
+    if(!current || current.route!==route) return;
+    const at=Date.now();
+    current.endAt=at;
+    notify('evidence-end',{id:current.id,route:current.route,at,outcome,firstActivityAt:current.firstActivityAt,lastActivityAt:current.lastActivityAt,quotaAt:current.quotaAt,activityCount:current.activityCount,byteCount:current.byteCount,frameCount:current.frameCount,via:current.via});
+    activeEvidence=null;
+  }
+
   function beginAction() {
     sentAt = Date.now();
     sawReply = false;
     resetReplyWatch();
+    beginEvidence('timeline','PerformAction');
     notify('request-seen', { route: 'action' });
   }
 
@@ -525,7 +712,8 @@
       const meta = xhrMeta.get(this);
       const kind = meta && classify(meta.url);
       if (kind?.type === 'action') beginAction();
-      else if (kind) {
+      else if (kind?.type === 'completion') beginEvidence('completion','xhr-send');
+      if (kind && kind.type !== 'action') {
         const xhr = this;
         xhr.addEventListener('loadend', () => {
           try {
@@ -581,6 +769,7 @@
       beginAction();
       return;
     }
+    if (kind.type === 'completion' && (!activeEvidence || activeEvidence.route !== 'completion')) beginEvidence('completion','response-hook');
     notify('request-seen', { route: kind.type });
     try {
       const type = response.headers.get('content-type') || '';
@@ -601,12 +790,11 @@
   const previousFetch = window.fetch;
   const wrappedFetch = function (input, init) {
     const kind = classify(input);
+    if (kind?.type === 'action') beginAction();
+    else if (kind?.type === 'completion') beginEvidence('completion','fetch');
     const pending = previousFetch.apply(this, arguments);
     if (!kind) return pending;
-    if (kind.type === 'action') {
-      beginAction();
-      return pending;
-    }
+    if (kind.type === 'action') return pending;
     return pending.then((response) => {
       // A clone is read in the background; Claude receives the untouched body.
       try {
@@ -643,6 +831,7 @@
             handledResponses.add(this);
             return body;
           }
+          if (kind.type === 'completion' && (!activeEvidence || activeEvidence.route !== 'completion')) beginEvidence('completion','response-body-hook');
           const type = this.headers.get('content-type') || '';
           const scan = scannerFor(kind, type);
           if (!scan) {
@@ -732,28 +921,41 @@
 
   async function scanEventStream(body, orgId) {
     if (!body) return;
+    if (!activeEvidence || activeEvidence.route !== 'completion') beginEvidence('completion','stream-body');
     const reader = body.getReader();
-    let carry = null;      // start of a line the previous chunk cut off
-    let skipping = false;  // inside a line too long to be the event
+    let carry = null;
+    let skipping = false;
     let bytes = 0;
     let reported = false;
-    for (;;) {
-      // A reply the user stops makes this throw, so it never counts as a miss.
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes += value.byteLength;
-      let start = 0;
-      for (let nl = value.indexOf(0x0A); nl !== -1; nl = value.indexOf(0x0A, start)) {
-        if (!skipping && checkLine(carry ? concat(carry, value.subarray(start, nl)) : value.subarray(start, nl), orgId)) reported = true;
-        carry = null;
-        skipping = false;
-        start = nl + 1;
+    let outcome = 'stream-ended';
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        evidenceActivity('completion','sse-chunk',value.byteLength);
+        bytes += value.byteLength;
+        let start = 0;
+        for (let nl = value.indexOf(0x0A); nl !== -1; nl = value.indexOf(0x0A, start)) {
+          if (!skipping && checkLine(carry ? concat(carry, value.subarray(start, nl)) : value.subarray(start, nl), orgId)) reported = true;
+          carry = null;
+          skipping = false;
+          start = nl + 1;
+        }
+        if (!skipping && start < value.length) {
+          carry = carry ? concat(carry, value.subarray(start)) : value.slice(start);
+          if (carry.length > MAX_LINE) { carry = null; skipping = true; }
+        }
+        if (bytes > MAX_BYTES) {
+          outcome = 'reader-size-cap';
+          reader.cancel().catch(() => {});
+          break;
+        }
       }
-      if (!skipping && start < value.length) {
-        carry = carry ? concat(carry, value.subarray(start)) : value.slice(start);
-        if (carry.length > MAX_LINE) { carry = null; skipping = true; }
-      }
-      if (bytes > MAX_BYTES) { reader.cancel().catch(() => {}); return; }
+    } catch (error) {
+      outcome = 'stream-read-error-or-cancelled';
+      throw error;
+    } finally {
+      endEvidence('completion',outcome);
     }
     if (!reported) postMiss(orgId);
   }
@@ -803,7 +1005,9 @@
   function reportMessageLimit(messageLimit, orgId) {
     const windows = messageLimit && messageLimit.windows;
     if (!windows) return false;
-    return post({ session: toWindow(windows['5h']), weekly: toWindow(windows['7d']) }, orgId || null, null, true);
+    const accepted = post({ session: toWindow(windows['5h']), weekly: toWindow(windows['7d']) }, orgId || null, null, true);
+    if (accepted) evidenceQuota('completion','message_limit');
+    return accepted;
   }
 
   // ── Unified interface: StreamTimeline (Connect + protobuf) ─────────────────
@@ -854,6 +1058,7 @@
 
   function noteReplyFrame() {
     sawReply = true;
+    evidenceActivity('timeline','reply-frame',0);
     const now = Date.now();
     if (!sentAt || now - sentAt > REPLY_WINDOW_MS) return;
     if (!runStart || now - lastFrame > REPLY_GAP_MS) runStart = now;
@@ -992,7 +1197,8 @@
     const reply = sawReply && sentAt > 0 && Date.now() - sentAt < REPLY_WINDOW_MS;
     sawReply = false;
     if (reply) sentAt = 0;
-    post(limits, null, eventKey, reply);
+    const accepted = post(limits, null, eventKey, reply);
+    if (accepted && reply) evidenceQuota('timeline','StreamTimeline message_limit frame');
   }
 
   // proto3 leaves a 0.0 double out of the frame: a window with its reset but
