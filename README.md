@@ -5,8 +5,10 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 ## Fitur
 
 - Panel mengambang: pemakaian 5 jam dan mingguan, dengan countdown reset.
-- Panel dapat digeser dengan jari; posisi panel disimpan di browser.
-- Tombol minus meminimalkan panel, bukan menghapusnya. Status minimize disimpan.
+- Panel mengambang dapat digeser dengan jari dan ukurannya dapat diperkecil/diperbesar melalui tombol − dan +.
+- Tombol □ memaksimalkan panel, tombol ▣ mengembalikan ukuran, dan tombol minus meminimalkan panel tanpa menghapusnya.
+- Mode ringkas menampilkan angka kuota 5 jam dan mingguan saja; tombol ↗ kembali ke dashboard lengkap.
+- Posisi, ukuran, mode ringkas, dan status minimize disimpan di browser.
 - Pengaturan yang sedang terbuka, ambang Medium/Danger, prompt Danger, cache kuota, dan status peringatan disimpan secara lokal.
 - Saat halaman kembali dari back-forward cache, panel dirender ulang.
 - Peringatan Medium dan Danger dapat diatur dari panel (default 50% dan 80%).
@@ -39,7 +41,8 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 2. Buat bookmark baru di Chrome, beri nama **Claude Monitor**.
 3. Edit alamat/URL bookmark dan isi dengan isi file [bookmarklet.txt](bookmarklet.txt).
 4. Buka claude.ai, refresh tab, lalu jalankan bookmark **Claude Monitor**.
-5. Untuk menggunakan versi kode terbaru setelah update repo, refresh halaman Claude lalu jalankan bookmarklet lagi.
+5. Gunakan tombol −/+ untuk ukuran, □ untuk memaksimalkan, dan # untuk tampilan angka saja. Tombol ↗ mengembalikan dashboard lengkap.
+6. Untuk menggunakan versi kode terbaru setelah update repo, refresh halaman Claude lalu jalankan bookmarklet lagi.
 6. Buka **Pengaturan** di panel. Atur Medium dan Danger, isi prompt Danger, centang **Aktifkan Auto Prompt saat Danger**, lalu tekan **Simpan pengaturan**.
 7. Setelah data asli diterima dari respons Claude, peringatan dan Auto Prompt berjalan ketika ambang tercapai.
 
