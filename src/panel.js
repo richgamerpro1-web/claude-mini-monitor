@@ -5,47 +5,94 @@
   document.getElementById(styleId)?.remove();
   const style = document.createElement("style");
   style.id = styleId;
-  style.textContent = `
-    #cmu-monitor-panel{position:fixed;z-index:2147483647;right:12px;bottom:18px;width:260px;background:#17191f;color:#f5f5f5;border:1px solid #454955;border-radius:13px;box-shadow:0 8px 30px #0008;font:13px/1.4 Arial,sans-serif;padding:12px;box-sizing:border-box}
-    #cmu-monitor-panel *{box-sizing:border-box}
-    #cmu-monitor-panel .top{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:move;font-weight:700;font-size:14px}
-    #cmu-monitor-panel button{background:#303541;color:#fff;border:0;border-radius:7px;padding:5px 8px;font-size:12px}
-    #cmu-monitor-panel .metric{margin-top:12px}
-    #cmu-monitor-panel .line{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}
-    #cmu-monitor-panel .pct{font-weight:700;font-variant-numeric:tabular-nums}
-    #cmu-monitor-panel .track{height:7px;background:#343945;border-radius:9px;overflow:hidden}
-    #cmu-monitor-panel .fill{height:100%;width:0;background:#66c58a;border-radius:9px;transition:width .2s}
-    #cmu-monitor-panel .sub{color:#aeb4c0;font-size:11px;margin-top:5px}
-    #cmu-monitor-panel .foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:#aeb4c0;font-size:10px}
-  `;
+  style.textContent = '#cmu-monitor-panel{position:fixed;z-index:2147483647;right:12px;bottom:18px;width:min(320px,calc(100vw - 24px));max-height:82vh;overflow:auto;background:#17191f;color:#f5f5f5;border:1px solid #454955;border-radius:13px;box-shadow:0 8px 30px #0008;font:13px/1.4 Arial,sans-serif;padding:12px;box-sizing:border-box}#cmu-monitor-panel *{box-sizing:border-box}#cmu-monitor-panel .top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:14px}#cmu-monitor-panel button{background:#303541;color:#fff;border:0;border-radius:7px;padding:6px 9px;font-size:12px}#cmu-monitor-panel input,#cmu-monitor-panel textarea{width:100%;background:#222630;color:#fff;border:1px solid #4b5261;border-radius:7px;padding:7px;font:12px Arial,sans-serif}#cmu-monitor-panel textarea{min-height:72px;resize:vertical}#cmu-monitor-panel label{display:block;color:#d9dde6;font-size:11px;margin:8px 0 4px}#cmu-monitor-panel .metric{margin-top:12px}#cmu-monitor-panel .line{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}#cmu-monitor-panel .pct{font-weight:700;font-variant-numeric:tabular-nums}#cmu-monitor-panel .track{height:7px;background:#343945;border-radius:9px;overflow:hidden}#cmu-monitor-panel .fill{height:100%;width:0;background:#66c58a;border-radius:9px;transition:width .2s}#cmu-monitor-panel .sub{color:#aeb4c0;font-size:11px;margin-top:5px}#cmu-monitor-panel .foot{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:12px;color:#aeb4c0;font-size:10px}#cmu-monitor-panel .settings{border-top:1px solid #3b414e;margin-top:10px;padding-top:9px}#cmu-monitor-panel .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#cmu-monitor-panel .check{display:flex;align-items:center;gap:7px;margin:9px 0}#cmu-monitor-panel .check input{width:auto}#cmu-monitor-panel .hint{font-size:10px;color:#aeb4c0;line-height:1.45;margin-top:7px}#cmu-monitor-panel .toast{display:none;margin-top:10px;padding:8px;border-radius:8px;background:#303541;color:#fff;font-size:11px;overflow-wrap:anywhere}#cmu-monitor-panel .toast.medium{border-left:3px solid #e9b95b}#cmu-monitor-panel .toast.danger{border-left:3px solid #ff6868}#cmu-monitor-panel .toast.ok{border-left:3px solid #66c58a}#cmu-monitor-panel .settings[hidden]{display:none!important}';
   document.documentElement.appendChild(style);
   const panel = document.createElement("section");
   panel.id = ID;
-  panel.innerHTML = `
-    <div class="top"><span>Claude Usage</span><button id="cmu-close" aria-label="Close">×</button></div>
-    <div class="metric" data-k="session"><div class="line"><span>5 jam</span><span class="pct">Menunggu data</span></div><div class="track"><div class="fill"></div></div><div class="sub">Reset: —</div></div>
-    <div class="metric" data-k="weekly"><div class="line"><span>Mingguan (7 hari)</span><span class="pct">Menunggu data</span></div><div class="track"><div class="fill"></div></div><div class="sub">Reset: —</div></div>
-    <div class="foot"><span id="cmu-status">Aktif · tunggu respons Claude</span><button id="cmu-refresh">Refresh</button></div>
-  `;
+  panel.innerHTML = [
+    '<div class="top"><span>Claude Usage</span><button id="cmu-close" aria-label="Close">×</button></div>',
+    '<div class="metric" data-k="session"><div class="line"><span>5 jam</span><span class="pct">Menunggu data</span></div><div class="track"><div class="fill"></div></div><div class="sub">Reset: —</div></div>',
+    '<div class="metric" data-k="weekly"><div class="line"><span>Mingguan (7 hari)</span><span class="pct">Menunggu data</span></div><div class="track"><div class="fill"></div></div><div class="sub">Reset: —</div></div>',
+    '<div class="foot"><span id="cmu-status">Aktif · tunggu respons Claude</span><button id="cmu-settings-toggle">Pengaturan</button></div>',
+    '<div id="cmu-settings" class="settings" hidden>',
+    '<div class="two"><div><label for="cmu-medium">Medium (%)</label><input id="cmu-medium" type="number" min="1" max="99" step="1" value="50"></div><div><label for="cmu-danger">Danger (%)</label><input id="cmu-danger" type="number" min="2" max="100" step="1" value="80"></div></div>',
+    '<label class="check"><input id="cmu-auto-danger" type="checkbox"> Aktifkan Auto Prompt saat Danger</label>',
+    '<label for="cmu-danger-prompt">Prompt yang dikirim otomatis saat Danger</label>',
+    '<textarea id="cmu-danger-prompt" maxlength="4000" placeholder="Tulis prompt yang akan dikirim satu kali saat Danger tercapai..."></textarea>',
+    '<div class="hint">Saat Danger tercapai, Auto Prompt dimatikan lebih dulu, lalu prompt ini dikirim satu kali. Data kuota baru diperiksa setelah balasan Claude selesai, jadi monitor tidak bisa memotong balasan yang sedang berjalan. Prompt otomatis tetap memakai kuota.</div>',
+    '<div style="display:flex;justify-content:flex-end;margin-top:9px"><button id="cmu-save">Simpan pengaturan</button></div>',
+    '</div>',
+    '<div id="cmu-toast" class="toast" role="status" aria-live="polite"></div>'
+  ].join("");
   document.documentElement.appendChild(panel);
-  const fmt = (ms) => {
-    if (!Number.isFinite(ms) || ms <= 0) return "—";
-    const s = Math.max(0, Math.floor((ms - Date.now()) / 1000));
-    const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-    return d ? d + "h " + h + "j" : h ? h + "j " + m + "m" : m + "m " + (s % 60) + "d";
-  };
+
   const CACHE_KEY = "cmu_usage_cache_v1";
+  const SETTINGS_KEY = "cmu_alert_settings_v1";
+  const ALERTS_KEY = "cmu_usage_alerts_v1";
+  const DEFAULT_SETTINGS = { medium: 50, danger: 80, autoDangerPrompt: false, dangerPrompt: "" };
   let latest = {session:null,weekly:null};
   let cachedAt = 0;
+  let settings = {...DEFAULT_SETTINGS};
+  let fired = {};
+  let toastTimer = null;
+
   try {
     const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-    if (saved && saved.limits) {
-      latest = saved.limits;
-      cachedAt = Number(saved.savedAt) || 0;
+    if (saved && saved.limits) { latest = saved.limits; cachedAt = Number(saved.savedAt) || 0; }
+  } catch {}
+  try {
+    const savedSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+    if (savedSettings && typeof savedSettings === "object") settings = {...DEFAULT_SETTINGS,...savedSettings};
+  } catch {}
+  try {
+    const savedAlerts = JSON.parse(localStorage.getItem(ALERTS_KEY) || "{}");
+    if (savedAlerts && typeof savedAlerts === "object") fired = savedAlerts;
+  } catch {}
+
+  const $ = (selector) => panel.querySelector(selector);
+  const clamp = (n,min,max) => Math.max(min,Math.min(max,Math.round(Number(n)||min)));
+  function saveFired() {
+    const keys = Object.keys(fired);
+    if (keys.length > 120) {
+      keys.sort((a,b) => Number(fired[a]) - Number(fired[b]));
+      for (const key of keys.slice(0,keys.length-120)) delete fired[key];
     }
-  } catch { /* ignore invalid local cache */ }
-  function renderOne(key, value) {
-    const el = panel.querySelector('[data-k="' + key + '"]');
+    try { localStorage.setItem(ALERTS_KEY,JSON.stringify(fired)); } catch {}
+  }
+  function saveSettings() {
+    settings.medium = clamp($("#cmu-medium").value,1,99);
+    settings.danger = clamp($("#cmu-danger").value,2,100);
+    if (settings.danger <= settings.medium) settings.danger = Math.min(100,settings.medium+1);
+    settings.autoDangerPrompt = $("#cmu-auto-danger").checked;
+    settings.dangerPrompt = $("#cmu-danger-prompt").value.trim();
+    if (settings.autoDangerPrompt && !settings.dangerPrompt) {
+      settings.autoDangerPrompt = false;
+      $("#cmu-auto-danger").checked = false;
+      showToast("Isi prompt terlebih dahulu. Auto Prompt belum diaktifkan.","medium");
+    } else {
+      showToast("Pengaturan berhasil disimpan.","ok");
+    }
+    $("#cmu-medium").value = settings.medium;
+    $("#cmu-danger").value = settings.danger;
+    try { localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings)); } catch {}
+  }
+  function showToast(message,tone) {
+    const el = $("#cmu-toast");
+    if (!el) return;
+    el.textContent = message;
+    el.className = "toast " + (tone || "");
+    el.style.display = "block";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { if (el.isConnected) el.style.display = "none"; },6500);
+  }
+  function fmt(ms) {
+    if (!Number.isFinite(ms) || ms <= 0) return "—";
+    const s = Math.max(0,Math.floor((ms-Date.now())/1000));
+    const d = Math.floor(s/86400),h = Math.floor(s%86400/3600),m = Math.floor(s%3600/60);
+    return d ? d+"h "+h+"j" : h ? h+"j "+m+"m" : m+"m "+(s%60)+"d";
+  }
+  function renderOne(key,value) {
+    const el = panel.querySelector('[data-k="'+key+'"]');
     if (!el) return;
     if (!value || !Number.isFinite(Number(value.percentage))) {
       el.querySelector(".pct").textContent = "Belum ada data";
@@ -53,73 +100,180 @@
       el.querySelector(".sub").textContent = "Menunggu respons Claude berikutnya";
       return;
     }
-    const pct = Math.max(0, Math.min(100, Number(value.percentage)));
-    el.querySelector(".pct").textContent = pct + "%";
-    el.querySelector(".fill").style.width = pct + "%";
-    el.querySelector(".fill").style.background = pct >= 90 ? "#ff6868" : pct >= 70 ? "#e9b95b" : "#66c58a";
-    const resetText = "Reset dalam: " + fmt(Number(value.resetTime));
-    el.querySelector(".sub").textContent = cachedAt ? "Tersimpan · " + resetText : resetText;
+    const pct = Math.max(0,Math.min(100,Number(value.percentage)));
+    el.querySelector(".pct").textContent = pct+"%";
+    el.querySelector(".fill").style.width = pct+"%";
+    el.querySelector(".fill").style.background = pct >= settings.danger ? "#ff6868" : pct >= settings.medium ? "#e9b95b" : "#66c58a";
+    el.querySelector(".sub").textContent = (cachedAt ? "Data tersimpan · " : "")+"Reset dalam: "+fmt(Number(value.resetTime));
   }
   function render() {
-    renderOne("session", latest.session);
-    renderOne("weekly", latest.weekly);
+    renderOne("session",latest.session);
+    renderOne("weekly",latest.weekly);
     if (cachedAt) {
-      const status = document.getElementById("cmu-status");
-      if (status && status.textContent === "Aktif · tunggu respons Claude") {
-        status.textContent = "Data terakhir · " + new Date(cachedAt).toLocaleString();
-      }
+      const status = $("#cmu-status");
+      if (status && status.textContent === "Aktif · tunggu respons Claude") status.textContent = "Data terakhir · "+new Date(cachedAt).toLocaleString();
     }
   }
-  window.addEventListener("message", (event) => {
+  function fillSettings() {
+    $("#cmu-medium").value = settings.medium;
+    $("#cmu-danger").value = settings.danger;
+    $("#cmu-auto-danger").checked = Boolean(settings.autoDangerPrompt);
+    $("#cmu-danger-prompt").value = settings.dangerPrompt || "";
+  }
+  function mark(key) {
+    if (fired[key]) return false;
+    fired[key] = Date.now();
+    saveFired();
+    return true;
+  }
+  function delay(ms) { return new Promise(resolve => setTimeout(resolve,ms)); }
+
+  async function sendDangerPrompt(text) {
+    if (!text || !text.trim()) return;
+    const selectors = [
+      '[data-testid="chat-input"] [contenteditable="true"]',
+      'div[contenteditable="true"].ProseMirror',
+      'div[contenteditable="true"][role="textbox"]',
+      'div[contenteditable="true"]'
+    ];
+    let editor = null;
+    const until = Date.now()+12000;
+    while (Date.now()<until && !editor) {
+      for (const selector of selectors) {
+        const candidate = document.querySelector(selector);
+        if (candidate && candidate.offsetParent !== null) { editor=candidate; break; }
+      }
+      if (!editor) await delay(250);
+    }
+    if (!editor) {
+      showToast("Danger tercapai, tetapi kolom chat tidak ditemukan. Prompt tidak terkirim.","danger");
+      return;
+    }
+    if ((editor.innerText || editor.textContent || "").trim()) {
+      showToast("Danger tercapai, tetapi kolom chat berisi teks. Prompt otomatis dilewati agar draft kamu tidak tertimpa.","danger");
+      return;
+    }
+    editor.focus();
+    let inserted = false;
+    try { inserted = document.execCommand("insertText",false,text); } catch {}
+    if (!inserted || !(editor.innerText || editor.textContent || "").trim()) {
+      try {
+        const transfer = new DataTransfer();
+        transfer.setData("text/plain",text);
+        editor.dispatchEvent(new ClipboardEvent("paste",{clipboardData:transfer,bubbles:true,cancelable:true}));
+      } catch {}
+    }
+    if (!(editor.innerText || editor.textContent || "").trim()) {
+      editor.textContent = text;
+      editor.dispatchEvent(new InputEvent("input",{bubbles:true,inputType:"insertText",data:text}));
+    }
+    await delay(500);
+    const sendSelectors = [
+      'button[aria-label*="Send" i]',
+      'button[aria-label*="Kirim" i]',
+      'button[data-testid*="send" i]'
+    ];
+    let sendButton = null;
+    for (const selector of sendSelectors) {
+      const candidate = document.querySelector(selector);
+      if (candidate && candidate.offsetParent !== null) { sendButton=candidate; break; }
+    }
+    if (!sendButton) {
+      showToast("Prompt sudah dimasukkan, tetapi tombol Kirim tidak ditemukan. Tidak ada klik otomatis.","danger");
+      return;
+    }
+    const enableUntil = Date.now()+6000;
+    while (Date.now()<enableUntil && (sendButton.disabled || sendButton.getAttribute("aria-disabled")==="true")) await delay(200);
+    if (sendButton.disabled || sendButton.getAttribute("aria-disabled")==="true") {
+      showToast("Tombol Kirim belum aktif. Prompt tidak dikirim.","danger");
+      return;
+    }
+    sendButton.click();
+    showToast("Prompt Danger berhasil dikirim otomatis satu kali.","ok");
+    const status = $("#cmu-status");
+    if (status) status.textContent = "Auto Prompt terkirim · Danger";
+  }
+
+  function evaluateThresholds(orgId) {
+    const metrics = [["session","5 jam",latest.session],["weekly","Mingguan",latest.weekly]];
+    const danger = [];
+    for (const [key,label,value] of metrics) {
+      if (!value || !Number.isFinite(Number(value.percentage))) continue;
+      const pct = Number(value.percentage);
+      const reset = Number(value.resetTime);
+      if (!Number.isFinite(reset) || reset<=0) continue;
+      const base = String(orgId || "account-unknown")+":"+key+":"+Math.round(reset);
+      if (pct>=settings.medium && mark(base+":medium")) showToast("Medium: "+label+" sudah "+pct+"% (ambang "+settings.medium+"%).","medium");
+      if (pct>=settings.danger && mark(base+":danger")) {
+        danger.push({label,pct,reset});
+        showToast("DANGER: "+label+" sudah "+pct+"% (ambang "+settings.danger+"%).","danger");
+      }
+    }
+    if (!danger.length || !settings.autoDangerPrompt || !settings.dangerPrompt.trim()) return;
+    const pair = String(orgId || "account-unknown")+":"+String(Number(latest.session?.resetTime)||0)+":"+String(Number(latest.weekly?.resetTime)||0);
+    if (!mark("auto-danger:"+pair)) return;
+    const finalPrompt = settings.dangerPrompt;
+    settings.autoDangerPrompt = false;
+    try { localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings)); } catch {}
+    $("#cmu-auto-danger").checked = false;
+    showToast("Danger tercapai. Auto Prompt dihentikan dahulu; prompt terakhir akan dikirim otomatis.","danger");
+    const status = $("#cmu-status");
+    if (status) status.textContent = "Danger · menghentikan Auto Prompt";
+    setTimeout(() => { sendDangerPrompt(finalPrompt).catch(() => showToast("Gagal menjalankan pengiriman prompt otomatis.","danger")); },900);
+  }
+
+  window.addEventListener("message",(event) => {
     const d = event.data;
-    if (event.origin !== location.origin || !d || d.source !== "claude-usage-monitor") return;
-    const status = document.getElementById("cmu-status");
-    if (d.type === "stream-limits") {
+    if (event.origin!==location.origin || !d || d.source!=="claude-usage-monitor") return;
+    const status = $("#cmu-status");
+    if (d.type==="stream-limits") {
       latest = d.limits || latest;
       cachedAt = Date.now();
-      try { localStorage.setItem(CACHE_KEY, JSON.stringify({limits:latest,savedAt:cachedAt,orgId:d.orgId||null})); } catch { /* storage may be unavailable */ }
+      try { localStorage.setItem(CACHE_KEY,JSON.stringify({limits:latest,savedAt:cachedAt,orgId:d.orgId||null})); } catch {}
       render();
-      if (status) status.textContent = "Data asli diterima · " + new Date().toLocaleTimeString();
-    } else if (d.type === "monitor-ready") {
-      if (status) status.textContent = "Siap · fetch " + (d.fetchHook ? "OK" : "—") +
-        " · body " + (d.responseBodyHook ? "OK" : "—") + " · XHR " + (d.xhrHook ? "OK" : "—");
-    } else if (d.type === "request-seen") {
-      const route = d.route === "timeline" ? "Stream timeline tertangkap" :
-        d.route === "completion" ? "Stream chat tertangkap" : "Pengiriman terdeteksi";
-      if (status) status.textContent = route + " · membaca limit";
-    } else if (d.type === "stream-miss") {
+      if (status) status.textContent = "Data asli diterima · "+new Date().toLocaleTimeString();
+      evaluateThresholds(d.orgId || null);
+    } else if (d.type==="monitor-ready") {
+      if (status) status.textContent = "Siap · fetch "+(d.fetchHook?"OK":"—")+" · body "+(d.responseBodyHook?"OK":"—")+" · XHR "+(d.xhrHook?"OK":"—");
+    } else if (d.type==="request-seen") {
+      const route = d.route==="timeline" ? "Stream timeline tertangkap" : d.route==="completion" ? "Stream chat tertangkap" : "Pengiriman terdeteksi";
+      if (status) status.textContent = route+" · membaca limit";
+    } else if (d.type==="stream-miss") {
       if (status) status.textContent = "Balasan terbaca, metadata limit tidak ditemukan";
-    } else if (d.type === "format-miss") {
-      if (status) status.textContent = "Stream terdeteksi (" + (d.via || "fetch") + "), format belum dikenali";
-    } else if (d.type === "resource-seen") {
-      if (status) status.textContent = "Endpoint " + d.route + " terdeteksi · body belum terbaca";
-    } else if (d.type === "read-error") {
+    } else if (d.type==="format-miss") {
+      if (status) status.textContent = "Stream terdeteksi ("+(d.via||"fetch")+"), format belum dikenali";
+    } else if (d.type==="resource-seen") {
+      if (status) status.textContent = "Endpoint "+d.route+" terdeteksi · body belum terbaca";
+    } else if (d.type==="read-error") {
       if (status) status.textContent = "Gagal membaca salinan stream";
     }
   });
-  panel.querySelector("#cmu-close").addEventListener("click", () => { panel.remove(); style.remove(); });
-  panel.querySelector("#cmu-refresh").addEventListener("click", () => {
-    const status = document.getElementById("cmu-status");
-    if (status) status.textContent = "Refresh: kirim pesan baru ke Claude";
-    render();
+
+  $("#cmu-close").addEventListener("click",() => { panel.remove(); style.remove(); });
+  $("#cmu-settings-toggle").addEventListener("click",() => {
+    const box = $("#cmu-settings");
+    box.hidden = !box.hidden;
+    $("#cmu-settings-toggle").textContent = box.hidden ? "Pengaturan" : "Tutup pengaturan";
   });
+  $("#cmu-save").addEventListener("click",saveSettings);
   const head = panel.querySelector(".top");
   let drag = null;
-  head.addEventListener("pointerdown", (e) => {
+  head.addEventListener("pointerdown",(e) => {
     if (e.target.closest("button")) return;
     const r = panel.getBoundingClientRect();
     drag = {x:e.clientX-r.left,y:e.clientY-r.top};
     head.setPointerCapture(e.pointerId);
   });
-  head.addEventListener("pointermove", (e) => {
+  head.addEventListener("pointermove",(e) => {
     if (!drag) return;
-    panel.style.left = Math.max(0, e.clientX-drag.x) + "px";
-    panel.style.top = Math.max(0, e.clientY-drag.y) + "px";
+    panel.style.left = Math.max(0,e.clientX-drag.x)+"px";
+    panel.style.top = Math.max(0,e.clientY-drag.y)+"px";
     panel.style.right = "auto";
     panel.style.bottom = "auto";
   });
-  head.addEventListener("pointerup", () => { drag = null; });
+  head.addEventListener("pointerup",() => { drag=null; });
+  fillSettings();
   render();
-  setInterval(render, 1000);
-  window.__cmuPanel = {render};
+  setInterval(render,1000);
+  window.__cmuPanel = {render,settings};
 })();
