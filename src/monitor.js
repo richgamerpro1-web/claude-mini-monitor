@@ -5,12 +5,12 @@
   document.getElementById(styleId)?.remove();
   const style = document.createElement("style");
   style.id = styleId;
-  style.textContent = '#cmu-monitor-panel{position:fixed;z-index:2147483647;right:12px;bottom:18px;width:min(320px,calc(100vw - 24px));max-height:82vh;overflow:auto;background:#17191f;color:#f5f5f5;border:1px solid #454955;border-radius:13px;box-shadow:0 8px 30px #0008;font:13px/1.4 Arial,sans-serif;padding:12px;box-sizing:border-box}#cmu-monitor-panel *{box-sizing:border-box}#cmu-monitor-panel .top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:14px}#cmu-monitor-panel button{background:#303541;color:#fff;border:0;border-radius:7px;padding:6px 9px;font-size:12px}#cmu-monitor-panel input,#cmu-monitor-panel textarea{width:100%;background:#222630;color:#fff;border:1px solid #4b5261;border-radius:7px;padding:7px;font:12px Arial,sans-serif}#cmu-monitor-panel textarea{min-height:72px;resize:vertical}#cmu-monitor-panel label{display:block;color:#d9dde6;font-size:11px;margin:8px 0 4px}#cmu-monitor-panel .metric{margin-top:12px}#cmu-monitor-panel .line{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}#cmu-monitor-panel .pct{font-weight:700;font-variant-numeric:tabular-nums}#cmu-monitor-panel .track{height:7px;background:#343945;border-radius:9px;overflow:hidden}#cmu-monitor-panel .fill{height:100%;width:0;background:#66c58a;border-radius:9px;transition:width .2s}#cmu-monitor-panel .sub{color:#aeb4c0;font-size:11px;margin-top:5px}#cmu-monitor-panel .foot{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:12px;color:#aeb4c0;font-size:10px}#cmu-monitor-panel .settings{border-top:1px solid #3b414e;margin-top:10px;padding-top:9px}#cmu-monitor-panel .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#cmu-monitor-panel .check{display:flex;align-items:center;gap:7px;margin:9px 0}#cmu-monitor-panel .check input{width:auto}#cmu-monitor-panel .hint{font-size:10px;color:#aeb4c0;line-height:1.45;margin-top:7px}#cmu-monitor-panel .toast{display:none;margin-top:10px;padding:8px;border-radius:8px;background:#303541;color:#fff;font-size:11px;overflow-wrap:anywhere}#cmu-monitor-panel .toast.medium{border-left:3px solid #e9b95b}#cmu-monitor-panel .toast.danger{border-left:3px solid #ff6868}#cmu-monitor-panel .toast.ok{border-left:3px solid #66c58a}#cmu-monitor-panel .settings[hidden]{display:none!important}';
+  style.textContent = '#cmu-monitor-panel{position:fixed;z-index:2147483647;right:12px;bottom:18px;width:min(320px,calc(100vw - 24px));max-height:82vh;overflow:auto;background:#17191f;color:#f5f5f5;border:1px solid #454955;border-radius:13px;box-shadow:0 8px 30px #0008;font:13px/1.4 Arial,sans-serif;padding:12px;box-sizing:border-box}#cmu-monitor-panel *{box-sizing:border-box}#cmu-monitor-panel .top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:14px}#cmu-monitor-panel button{background:#303541;color:#fff;border:0;border-radius:7px;padding:6px 9px;font-size:12px}#cmu-monitor-panel input,#cmu-monitor-panel textarea{width:100%;background:#222630;color:#fff;border:1px solid #4b5261;border-radius:7px;padding:7px;font:12px Arial,sans-serif}#cmu-monitor-panel textarea{min-height:72px;resize:vertical}#cmu-monitor-panel label{display:block;color:#d9dde6;font-size:11px;margin:8px 0 4px}#cmu-monitor-panel .metric{margin-top:12px}#cmu-monitor-panel .line{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}#cmu-monitor-panel .pct{font-weight:700;font-variant-numeric:tabular-nums}#cmu-monitor-panel .track{height:7px;background:#343945;border-radius:9px;overflow:hidden}#cmu-monitor-panel .fill{height:100%;width:0;background:#66c58a;border-radius:9px;transition:width .2s}#cmu-monitor-panel .sub{color:#aeb4c0;font-size:11px;margin-top:5px}#cmu-monitor-panel .foot{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:12px;color:#aeb4c0;font-size:10px}#cmu-monitor-panel .settings{border-top:1px solid #3b414e;margin-top:10px;padding-top:9px}#cmu-monitor-panel .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#cmu-monitor-panel .check{display:flex;align-items:center;gap:7px;margin:9px 0}#cmu-monitor-panel .check input{width:auto}#cmu-monitor-panel .hint{font-size:10px;color:#aeb4c0;line-height:1.45;margin-top:7px}#cmu-monitor-panel .toast{display:none;margin-top:10px;padding:8px;border-radius:8px;background:#303541;color:#fff;font-size:11px;overflow-wrap:anywhere}#cmu-monitor-panel .toast.medium{border-left:3px solid #e9b95b}#cmu-monitor-panel .toast.danger{border-left:3px solid #ff6868}#cmu-monitor-panel .toast.ok{border-left:3px solid #66c58a}#cmu-monitor-panel .settings[hidden]{display:none!important}#cmu-monitor-panel .top{touch-action:none;cursor:move;user-select:none;-webkit-user-select:none}#cmu-monitor-panel .top button{touch-action:manipulation;cursor:pointer}#cmu-monitor-panel[data-minimized="true"]> :not(.top){display:none!important}#cmu-monitor-panel #cmu-status{overflow-wrap:anywhere}';
   document.documentElement.appendChild(style);
   const panel = document.createElement("section");
   panel.id = ID;
   panel.innerHTML = [
-    '<div class="top"><span>Claude Usage</span><button id="cmu-close" aria-label="Close">×</button></div>',
+    '<div class="top"><span>Claude Usage</span><button id="cmu-close" aria-label="Minimize" title="Minimalkan panel">−</button></div>',
     '<div class="metric" data-k="session"><div class="line"><span>5 jam</span><span class="pct">Menunggu data</span></div><div class="track"><div class="fill"></div></div><div class="sub">Reset: —</div></div>',
     '<div class="metric" data-k="weekly"><div class="line"><span>Mingguan (7 hari)</span><span class="pct">Menunggu data</span></div><div class="track"><div class="fill"></div></div><div class="sub">Reset: —</div></div>',
     '<div class="foot"><span id="cmu-status">Aktif · tunggu respons Claude</span><button id="cmu-settings-toggle">Pengaturan</button></div>',
@@ -29,12 +29,23 @@
   const CACHE_KEY = "cmu_usage_cache_v1";
   const SETTINGS_KEY = "cmu_alert_settings_v1";
   const ALERTS_KEY = "cmu_usage_alerts_v1";
+  const POSITION_KEY = "cmu_panel_position_v1";
+  const MINIMIZED_KEY = "cmu_panel_minimized_v1";
   const DEFAULT_SETTINGS = { medium: 50, danger: 80, autoDangerPrompt: false, dangerPrompt: "" };
   let latest = {session:null,weekly:null};
   let cachedAt = 0;
   let settings = {...DEFAULT_SETTINGS};
   let fired = {};
   let toastTimer = null;
+  let savedPosition = null;
+  try { savedPosition = JSON.parse(localStorage.getItem(POSITION_KEY) || "null"); } catch {}
+  if (savedPosition && Number.isFinite(Number(savedPosition.left)) && Number.isFinite(Number(savedPosition.top))) {
+    panel.style.left = Number(savedPosition.left) + "px";
+    panel.style.top = Number(savedPosition.top) + "px";
+    panel.style.right = "auto";
+    panel.style.bottom = "auto";
+  }
+  try { panel.dataset.minimized = localStorage.getItem(MINIMIZED_KEY) === "1" ? "true" : "false"; } catch { panel.dataset.minimized = "false"; }
 
   try {
     const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
@@ -237,19 +248,26 @@
       if (status) status.textContent = "Siap · fetch "+(d.fetchHook?"OK":"—")+" · body "+(d.responseBodyHook?"OK":"—")+" · XHR "+(d.xhrHook?"OK":"—");
     } else if (d.type==="request-seen") {
       const route = d.route==="timeline" ? "Stream timeline tertangkap" : d.route==="completion" ? "Stream chat tertangkap" : "Pengiriman terdeteksi";
-      if (status) status.textContent = route+" · membaca limit";
+      if (status) status.textContent = route+" · proses berjalan; menunggu data kuota";
     } else if (d.type==="stream-miss") {
-      if (status) status.textContent = "Balasan terbaca, metadata limit tidak ditemukan";
+      if (status) status.textContent = "Stream selesai · data limit tidak ditemukan; angka belum diperbarui";
     } else if (d.type==="format-miss") {
       if (status) status.textContent = "Stream terdeteksi ("+(d.via||"fetch")+"), format belum dikenali";
     } else if (d.type==="resource-seen") {
-      if (status) status.textContent = "Endpoint "+d.route+" terdeteksi · body belum terbaca";
+      if (status) status.textContent = "Proses "+d.route+" terdeteksi · data kuota belum tersedia";
     } else if (d.type==="read-error") {
       if (status) status.textContent = "Gagal membaca salinan stream";
     }
   });
 
-  $("#cmu-close").addEventListener("click",() => { panel.remove(); style.remove(); });
+  $("#cmu-close").addEventListener("click",() => {
+    const minimized = panel.dataset.minimized !== "true";
+    panel.dataset.minimized = minimized ? "true" : "false";
+    $("#cmu-close").textContent = minimized ? "+" : "−";
+    $("#cmu-close").setAttribute("aria-label", minimized ? "Expand" : "Minimize");
+    $("#cmu-close").title = minimized ? "Buka panel" : "Minimalkan panel";
+    try { localStorage.setItem(MINIMIZED_KEY,minimized ? "1" : "0"); } catch {}
+  });
   $("#cmu-settings-toggle").addEventListener("click",() => {
     const box = $("#cmu-settings");
     box.hidden = !box.hidden;
@@ -258,20 +276,48 @@
   $("#cmu-save").addEventListener("click",saveSettings);
   const head = panel.querySelector(".top");
   let drag = null;
+  function clampPanelPosition(left,top,save) {
+    const rect = panel.getBoundingClientRect();
+    const maxLeft = Math.max(0,window.innerWidth-rect.width);
+    const maxTop = Math.max(0,window.innerHeight-Math.min(rect.height,64));
+    const pos = {
+      left: Math.max(0,Math.min(maxLeft,Number(left)||0)),
+      top: Math.max(0,Math.min(maxTop,Number(top)||0))
+    };
+    panel.style.left = pos.left+"px";
+    panel.style.top = pos.top+"px";
+    panel.style.right = "auto";
+    panel.style.bottom = "auto";
+    if (save) { try { localStorage.setItem(POSITION_KEY,JSON.stringify(pos)); } catch {} }
+  }
+  function finishDrag() {
+    if (!drag) return;
+    drag = null;
+    const r = panel.getBoundingClientRect();
+    clampPanelPosition(r.left,r.top,true);
+  }
   head.addEventListener("pointerdown",(e) => {
     if (e.target.closest("button")) return;
     const r = panel.getBoundingClientRect();
     drag = {x:e.clientX-r.left,y:e.clientY-r.top};
-    head.setPointerCapture(e.pointerId);
+    try { head.setPointerCapture(e.pointerId); } catch {}
   });
   head.addEventListener("pointermove",(e) => {
     if (!drag) return;
-    panel.style.left = Math.max(0,e.clientX-drag.x)+"px";
-    panel.style.top = Math.max(0,e.clientY-drag.y)+"px";
-    panel.style.right = "auto";
-    panel.style.bottom = "auto";
+    clampPanelPosition(e.clientX-drag.x,e.clientY-drag.y,false);
   });
-  head.addEventListener("pointerup",() => { drag=null; });
+  head.addEventListener("pointerup",finishDrag);
+  head.addEventListener("pointercancel",finishDrag);
+  window.addEventListener("resize",() => {
+    if (panel.style.left && panel.style.top) {
+      const r = panel.getBoundingClientRect();
+      clampPanelPosition(r.left,r.top,true);
+    }
+  });
+  if (savedPosition) {
+    const r = panel.getBoundingClientRect();
+    clampPanelPosition(r.left,r.top,true);
+  }
   fillSettings();
   render();
   setInterval(render,1000);
