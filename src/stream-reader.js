@@ -66,10 +66,55 @@
     window.postMessage({ source: 'claude-usage-monitor', type, ...extra }, location.origin);
   }
 
+  // Evidence mode stores transport timing only, never prompts or reply content.
+  let evidenceSerial = 0;
+  let activeEvidence = null;
+
+  function beginEvidence(route, via) {
+    const at = Date.now();
+    if (activeEvidence && !activeEvidence.endAt) {
+      notify('evidence-end', {id:activeEvidence.id,route:activeEvidence.route,at,outcome:'superseded-by-new-request'});
+    }
+    activeEvidence = {id:++evidenceSerial,route,via:via||'unknown',startAt:at,firstActivityAt:0,lastActivityAt:0,lastNotifyAt:0,activityCount:0,byteCount:0,frameCount:0,quotaAt:0,endAt:0};
+    notify('evidence-start',{id:activeEvidence.id,route,via:activeEvidence.via,at});
+  }
+
+  function evidenceActivity(route,kind,bytes) {
+    const current=activeEvidence;
+    if(!current || current.route!==route) return;
+    const at=Date.now();
+    if(!current.firstActivityAt) current.firstActivityAt=at;
+    current.lastActivityAt=at;
+    current.activityCount++;
+    current.byteCount+=Math.max(0,Number(bytes)||0);
+    if(kind==='reply-frame') current.frameCount++;
+    if(!current.lastNotifyAt || at-current.lastNotifyAt>=700 || current.activityCount===1) {
+      current.lastNotifyAt=at;
+      notify('evidence-activity',{id:current.id,route,kind,at,firstActivityAt:current.firstActivityAt,lastActivityAt:current.lastActivityAt,activityCount:current.activityCount,byteCount:current.byteCount,frameCount:current.frameCount,via:current.via});
+    }
+  }
+
+  function evidenceQuota(route,source) {
+    const current=activeEvidence;
+    const at=Date.now();
+    if(current) current.quotaAt=at;
+    notify('evidence-quota',{id:current?current.id:null,route,source,at,startAt:current?current.startAt:0,firstActivityAt:current?current.firstActivityAt:0,lastActivityAt:current?current.lastActivityAt:0,activityCount:current?current.activityCount:0,via:current?current.via:'unmatched'});
+  }
+
+  function endEvidence(route,outcome) {
+    const current=activeEvidence;
+    if(!current || current.route!==route) return;
+    const at=Date.now();
+    current.endAt=at;
+    notify('evidence-end',{id:current.id,route:current.route,at,outcome,firstActivityAt:current.firstActivityAt,lastActivityAt:current.lastActivityAt,quotaAt:current.quotaAt,activityCount:current.activityCount,byteCount:current.byteCount,frameCount:current.frameCount,via:current.via});
+    activeEvidence=null;
+  }
+
   function beginAction() {
     sentAt = Date.now();
     sawReply = false;
     resetReplyWatch();
+    beginEvidence('timeline','PerformAction');
     notify('request-seen', { route: 'action' });
   }
 
@@ -87,7 +132,8 @@
       const meta = xhrMeta.get(this);
       const kind = meta && classify(meta.url);
       if (kind?.type === 'action') beginAction();
-      else if (kind) {
+      else if (kind?.type === 'completion') beginEvidence('completion','xhr-send');
+      if (kind && kind.type !== 'action') {
         const xhr = this;
         xhr.addEventListener('loadend', () => {
           try {
@@ -143,6 +189,7 @@
       beginAction();
       return;
     }
+    if (kind.type === 'completion' && (!activeEvidence || activeEvidence.route !== 'completion')) beginEvidence('completion','response-hook');
     notify('request-seen', { route: kind.type });
     try {
       const type = response.headers.get('content-type') || '';
@@ -163,12 +210,11 @@
   const previousFetch = window.fetch;
   const wrappedFetch = function (input, init) {
     const kind = classify(input);
+    if (kind?.type === 'action') beginAction();
+    else if (kind?.type === 'completion') beginEvidence('completion','fetch');
     const pending = previousFetch.apply(this, arguments);
     if (!kind) return pending;
-    if (kind.type === 'action') {
-      beginAction();
-      return pending;
-    }
+    if (kind.type === 'action') return pending;
     return pending.then((response) => {
       // A clone is read in the background; Claude receives the untouched body.
       try {
@@ -205,6 +251,7 @@
             handledResponses.add(this);
             return body;
           }
+          if (kind.type === 'completion' && (!activeEvidence || activeEvidence.route !== 'completion')) beginEvidence('completion','response-body-hook');
           const type = this.headers.get('content-type') || '';
           const scan = scannerFor(kind, type);
           if (!scan) {
@@ -294,28 +341,41 @@
 
   async function scanEventStream(body, orgId) {
     if (!body) return;
+    if (!activeEvidence || activeEvidence.route !== 'completion') beginEvidence('completion','stream-body');
     const reader = body.getReader();
-    let carry = null;      // start of a line the previous chunk cut off
-    let skipping = false;  // inside a line too long to be the event
+    let carry = null;
+    let skipping = false;
     let bytes = 0;
     let reported = false;
-    for (;;) {
-      // A reply the user stops makes this throw, so it never counts as a miss.
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes += value.byteLength;
-      let start = 0;
-      for (let nl = value.indexOf(0x0A); nl !== -1; nl = value.indexOf(0x0A, start)) {
-        if (!skipping && checkLine(carry ? concat(carry, value.subarray(start, nl)) : value.subarray(start, nl), orgId)) reported = true;
-        carry = null;
-        skipping = false;
-        start = nl + 1;
+    let outcome = 'stream-ended';
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        evidenceActivity('completion','sse-chunk',value.byteLength);
+        bytes += value.byteLength;
+        let start = 0;
+        for (let nl = value.indexOf(0x0A); nl !== -1; nl = value.indexOf(0x0A, start)) {
+          if (!skipping && checkLine(carry ? concat(carry, value.subarray(start, nl)) : value.subarray(start, nl), orgId)) reported = true;
+          carry = null;
+          skipping = false;
+          start = nl + 1;
+        }
+        if (!skipping && start < value.length) {
+          carry = carry ? concat(carry, value.subarray(start)) : value.slice(start);
+          if (carry.length > MAX_LINE) { carry = null; skipping = true; }
+        }
+        if (bytes > MAX_BYTES) {
+          outcome = 'reader-size-cap';
+          reader.cancel().catch(() => {});
+          break;
+        }
       }
-      if (!skipping && start < value.length) {
-        carry = carry ? concat(carry, value.subarray(start)) : value.slice(start);
-        if (carry.length > MAX_LINE) { carry = null; skipping = true; }
-      }
-      if (bytes > MAX_BYTES) { reader.cancel().catch(() => {}); return; }
+    } catch (error) {
+      outcome = 'stream-read-error-or-cancelled';
+      throw error;
+    } finally {
+      endEvidence('completion',outcome);
     }
     if (!reported) postMiss(orgId);
   }
@@ -365,7 +425,9 @@
   function reportMessageLimit(messageLimit, orgId) {
     const windows = messageLimit && messageLimit.windows;
     if (!windows) return false;
-    return post({ session: toWindow(windows['5h']), weekly: toWindow(windows['7d']) }, orgId || null, null, true);
+    const accepted = post({ session: toWindow(windows['5h']), weekly: toWindow(windows['7d']) }, orgId || null, null, true);
+    if (accepted) evidenceQuota('completion','message_limit');
+    return accepted;
   }
 
   // ── Unified interface: StreamTimeline (Connect + protobuf) ─────────────────
@@ -416,6 +478,7 @@
 
   function noteReplyFrame() {
     sawReply = true;
+    evidenceActivity('timeline','reply-frame',0);
     const now = Date.now();
     if (!sentAt || now - sentAt > REPLY_WINDOW_MS) return;
     if (!runStart || now - lastFrame > REPLY_GAP_MS) runStart = now;
@@ -554,7 +617,8 @@
     const reply = sawReply && sentAt > 0 && Date.now() - sentAt < REPLY_WINDOW_MS;
     sawReply = false;
     if (reply) sentAt = 0;
-    post(limits, null, eventKey, reply);
+    const accepted = post(limits, null, eventKey, reply);
+    if (accepted && reply) evidenceQuota('timeline','StreamTimeline message_limit frame');
   }
 
   // proto3 leaves a 0.0 double out of the frame: a window with its reset but
