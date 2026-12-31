@@ -8,7 +8,9 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 - Bisa digeser, ditutup, dan menampilkan countdown reset.
 - Pengambilan angka Free plan mengandalkan metadata limit asli yang dikirim bersama stream respons Claude.
 - Pembaca mencoba kait `fetch`, cadangan `Response.body`, serta `XMLHttpRequest`, karena bookmarklet baru aktif setelah halaman Claude terbuka. Pemeriksaan Resource Timing hanya menunjukkan endpoint yang dipanggil, bukan isi respons.
-- Untuk akun Free, angka pertama tetap baru tersedia setelah Claude mengirim respons yang membawa data limit; endpoint penggunaan Free tidak menyediakan angka tersebut.\n- Setelah angka pertama berhasil diterima, monitor menyimpan pembacaan terakhir secara lokal di browser. Saat halaman dibuka lagi, angka tersimpan langsung ditampilkan dengan label **Data terakhir** / **Tersimpan** dan countdown reset; ini bukan pembacaan live baru.\n- Cache lokal diperbarui setiap kali metadata limit baru diterima. Jangan anggap angka tersimpan masih mutakhir jika sudah melewati waktu reset.
+- Untuk akun Free, angka pertama tetap baru tersedia setelah Claude mengirim respons yang membawa data limit; endpoint penggunaan Free tidak menyediakan angka tersebut.
+- Setelah angka pertama berhasil diterima, monitor menyimpan pembacaan terakhir secara lokal di browser. Saat halaman dibuka lagi, angka tersimpan langsung ditampilkan dengan label **Data terakhir** / **Tersimpan** dan countdown reset; ini bukan pembacaan live baru.
+- Cache lokal diperbarui setiap kali metadata limit baru diterima. Jangan anggap angka tersimpan masih mutakhir jika sudah melewati waktu reset.
 - Ini memakai format internal Claude yang tidak terdokumentasi dan dapat berubah sewaktu-waktu. Cadangan ini tetap bersifat best-effort; bookmarklet tidak bisa memasang script sedini ekstensi browser (`document_start`).
 
 ## Cara pakai di Chrome Android
@@ -17,7 +19,8 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 2. Buat bookmark baru di Chrome, beri nama **Claude Monitor**.
 3. Edit alamat/URL bookmark dan isi dengan isi file [bookmarklet.txt](bookmarklet.txt).
 4. Saat berada di claude.ai, buka bookmark **Claude Monitor**.
-5. Jika panel versi lama masih terbuka, tutup dengan × lalu refresh tab Claude. Jalankan bookmarklet terbaru lagi.\n7. Kirim pesan baru ke Claude untuk pembacaan pertama. Pembacaan berikutnya akan tersimpan dan muncul otomatis saat halaman dibuka lagi. Baca status kecil di bawah panel. `Siap · fetch OK · body OK · XHR OK` berarti hook terpasang, belum berarti limit tertangkap. Status endpoint/stream membantu membedakan jalur yang aktif.
+5. Jika panel versi lama masih terbuka, tutup dengan × lalu refresh tab Claude. Jalankan bookmarklet terbaru lagi.
+6. Kirim pesan baru ke Claude untuk pembacaan pertama. Pembacaan berikutnya akan tersimpan dan muncul otomatis saat halaman dibuka lagi. Baca status kecil di bawah panel. `Siap · fetch OK · body OK · XHR OK` berarti hook terpasang, belum berarti limit tertangkap. Status endpoint/stream membantu membedakan jalur yang aktif.
 
 ## Catatan penting
 
