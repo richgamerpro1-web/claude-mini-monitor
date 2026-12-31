@@ -35,7 +35,16 @@
     const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
     return d ? d + "h " + h + "j" : h ? h + "j " + m + "m" : m + "m " + (s % 60) + "d";
   };
+  const CACHE_KEY = "cmu_usage_cache_v1";
   let latest = {session:null,weekly:null};
+  let cachedAt = 0;
+  try {
+    const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    if (saved && saved.limits) {
+      latest = saved.limits;
+      cachedAt = Number(saved.savedAt) || 0;
+    }
+  } catch { /* ignore invalid local cache */ }
   function renderOne(key, value) {
     const el = panel.querySelector('[data-k="' + key + '"]');
     if (!el) return;
@@ -49,11 +58,18 @@
     el.querySelector(".pct").textContent = pct + "%";
     el.querySelector(".fill").style.width = pct + "%";
     el.querySelector(".fill").style.background = pct >= 90 ? "#ff6868" : pct >= 70 ? "#e9b95b" : "#66c58a";
-    el.querySelector(".sub").textContent = "Reset dalam: " + fmt(Number(value.resetTime));
+    const resetText = "Reset dalam: " + fmt(Number(value.resetTime));
+    el.querySelector(".sub").textContent = cachedAt ? "Tersimpan · " + resetText : resetText;
   }
   function render() {
     renderOne("session", latest.session);
     renderOne("weekly", latest.weekly);
+    if (cachedAt) {
+      const status = document.getElementById("cmu-status");
+      if (status && status.textContent === "Aktif · tunggu respons Claude") {
+        status.textContent = "Data terakhir · " + new Date(cachedAt).toLocaleString();
+      }
+    }
   }
   window.addEventListener("message", (event) => {
     const d = event.data;
@@ -61,10 +77,13 @@
     const status = document.getElementById("cmu-status");
     if (d.type === "stream-limits") {
       latest = d.limits || latest;
+      cachedAt = Date.now();
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({limits:latest,savedAt:cachedAt,orgId:d.orgId||null})); } catch { /* storage may be unavailable */ }
       render();
       if (status) status.textContent = "Data asli diterima · " + new Date().toLocaleTimeString();
     } else if (d.type === "monitor-ready") {
-      if (status) status.textContent = "Pembaca siap · kirim pesan baru";
+      if (status) status.textContent = "Siap · fetch " + (d.fetchHook ? "OK" : "—") +
+        " · body " + (d.responseBodyHook ? "OK" : "—") + " · XHR " + (d.xhrHook ? "OK" : "—");
     } else if (d.type === "request-seen") {
       const route = d.route === "timeline" ? "Stream timeline tertangkap" :
         d.route === "completion" ? "Stream chat tertangkap" : "Pengiriman terdeteksi";
@@ -72,7 +91,9 @@
     } else if (d.type === "stream-miss") {
       if (status) status.textContent = "Balasan terbaca, metadata limit tidak ditemukan";
     } else if (d.type === "format-miss") {
-      if (status) status.textContent = "Stream terdeteksi, format belum dikenali";
+      if (status) status.textContent = "Stream terdeteksi (" + (d.via || "fetch") + "), format belum dikenali";
+    } else if (d.type === "resource-seen") {
+      if (status) status.textContent = "Endpoint " + d.route + " terdeteksi · body belum terbaca";
     } else if (d.type === "read-error") {
       if (status) status.textContent = "Gagal membaca salinan stream";
     }
@@ -99,9 +120,10 @@
     panel.style.bottom = "auto";
   });
   head.addEventListener("pointerup", () => { drag = null; });
+  render();
   setInterval(render, 1000);
   window.__cmuPanel = {render};
-})();
+})();;
 /* ─── Claude Usage Monitor: page-world limit reader ──────────────────────────
  * Runs in claude.ai's own JavaScript world, and only after the user turns on
  * the on-page bar. When a reply finishes, claude.ai streams the 5-hour and
