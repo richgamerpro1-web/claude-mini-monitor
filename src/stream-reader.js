@@ -54,36 +54,131 @@
   // is still far below this; past it we stop reading rather than buffer forever.
   const MAX_BYTES = 8 * 1024 * 1024;
 
-  // Chain onto whatever fetch is installed now, so other extensions that also
-  // wrap it keep working.
-  const previousFetch = window.fetch;
+  // The bookmarklet runs after the page has loaded, unlike a browser
+  // extension's document_start script. Keep the normal fetch hook, but also
+  // tap Response.body below: that fallback can still see streams when Claude
+  // cached its original fetch function before this bookmarklet was activated.
+  const scanOnlyResponses = new WeakSet();
+  const handledResponses = new WeakSet();
+  const tappedResponses = new WeakMap();
 
-  window.fetch = function (input, init) {
-    const pending = previousFetch.apply(this, arguments);
+  function notify(type, extra = {}) {
+    window.postMessage({ source: 'claude-usage-monitor', type, ...extra }, location.origin);
+  }
+
+  function beginAction() {
+    sentAt = Date.now();
+    sawReply = false;
+    resetReplyWatch();
+    notify('request-seen', { route: 'action' });
+  }
+
+  function scanResponse(response, kind) {
+    if (!response || handledResponses.has(response)) return;
+    handledResponses.add(response);
+    if (kind.type === 'action') {
+      beginAction();
+      return;
+    }
+    notify('request-seen', { route: kind.type });
+    try {
+      const type = response.headers.get('content-type') || '';
+      const scan = scannerFor(kind, type);
+      if (scan) {
+        scanOnlyResponses.add(response);
+        Promise.resolve(scan(response)).catch(() => notify('read-error'));
+      } else if (response.ok && type && !type.includes('application/json')) {
+        postMiss(kind.orgId);
+        notify('format-miss', { route: kind.type, contentType: type.split(';')[0] });
+      }
+    } catch {
+      notify('read-error');
+    }
+  }
+
+  // First choice: intercept fetch calls made after this bookmarklet starts.
+  const previousFetch = window.fetch;
+  const wrappedFetch = function (input, init) {
     const kind = classify(input);
+    const pending = previousFetch.apply(this, arguments);
     if (!kind) return pending;
     if (kind.type === 'action') {
-      // A reply counts as a message only after a send from this page.
-      sentAt = Date.now();
-      sawReply = false;
-      resetReplyWatch();
+      beginAction();
       return pending;
     }
     return pending.then((response) => {
-      // Read a clone in the background; the page gets the original untouched
-      // and never waits on us. Only a body we will read is cloned: an unread
-      // clone would hold a copy of the whole response.
+      // A clone is read in the background; Claude receives the untouched body.
       try {
-        const type = response.headers.get('content-type') || '';
-        const scan = scannerFor(kind, type);
-        if (scan) scan(response.clone()).catch(() => {});
-        // A good answer in a transport this file can't read (2026-12-05 was
-        // one). JSON is left out: errors come that way.
-        else if (response.ok && type && !type.includes('application/json')) postMiss(kind.orgId);
-      } catch { /* clone failed: skip */ }
+        const clone = response.clone();
+        scanOnlyResponses.add(clone);
+        scanResponse(clone, kind);
+        handledResponses.add(response);
+      } catch { /* clone failed; the Response.body fallback may still work */ }
       return response;
     });
   };
+  window.fetch = wrappedFetch;
+
+  // Fallback for fetch references cached by Claude before the bookmarklet ran.
+  // Response.body is a live prototype getter, so we can tee the stream when
+  // Claude accesses it: one branch goes to Claude, the other to this reader.
+  try {
+    const bodyDescriptor = Object.getOwnPropertyDescriptor(Response.prototype, 'body');
+    if (bodyDescriptor && bodyDescriptor.get && bodyDescriptor.configurable) {
+      Object.defineProperty(Response.prototype, 'body', {
+        configurable: true,
+        enumerable: bodyDescriptor.enumerable,
+        get: function () {
+          if (scanOnlyResponses.has(this) || handledResponses.has(this)) {
+            return bodyDescriptor.get.call(this);
+          }
+          if (tappedResponses.has(this)) return tappedResponses.get(this);
+          const body = bodyDescriptor.get.call(this);
+          if (!body) return body;
+          const kind = classify(this.url);
+          if (!kind) return body;
+          if (kind.type === 'action') {
+            beginAction();
+            handledResponses.add(this);
+            return body;
+          }
+          const type = this.headers.get('content-type') || '';
+          const scan = scannerFor(kind, type);
+          if (!scan) {
+            handledResponses.add(this);
+            if (this.ok && type && !type.includes('application/json')) {
+              postMiss(kind.orgId);
+              notify('format-miss', { route: kind.type, contentType: type.split(';')[0] });
+            }
+            return body;
+          }
+          try {
+            const branches = body.tee();
+            tappedResponses.set(this, branches[0]);
+            handledResponses.add(this);
+            const monitorCopy = new Response(branches[1], {
+              status: this.status,
+              statusText: this.statusText,
+              headers: this.headers,
+            });
+            scanOnlyResponses.add(monitorCopy);
+            notify('request-seen', { route: kind.type });
+            Promise.resolve(scan(monitorCopy)).catch(() => notify('read-error'));
+            return branches[0];
+          } catch {
+            return body;
+          }
+        },
+      });
+    }
+  } catch {
+    // Some browsers may not allow changing the native Response.body getter.
+  }
+
+  notify('monitor-ready', {
+    fetchHook: window.fetch === wrappedFetch,
+    responseBodyHook: Boolean(Object.getOwnPropertyDescriptor(Response.prototype, 'body')?.get),
+  });
 
   function classify(input) {
     try {
