@@ -5,18 +5,31 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 ## Fitur
 
 - Panel mengambang: pemakaian 5 jam dan mingguan, dengan countdown reset.
-- Peringatan Medium dan Danger yang dapat diatur dari panel (default 50% dan 80%).
-- Toast/notifikasi tampil di bagian bawah panel saat ambang tercapai, sekali per periode reset untuk setiap metrik.
-- Auto Prompt opsional: saat Danger tercapai, fitur Auto Prompt dimatikan lebih dulu, kemudian satu prompt yang kamu simpan dikirim otomatis.
+- Panel dapat digeser dengan jari; posisi panel disimpan di browser.
+- Tombol minus meminimalkan panel, bukan menghapusnya. Status minimize disimpan.
+- Pengaturan yang sedang terbuka, ambang Medium/Danger, prompt Danger, cache kuota, dan status peringatan disimpan secara lokal.
+- Saat halaman kembali dari back-forward cache, panel dirender ulang.
+- Peringatan Medium dan Danger dapat diatur dari panel (default 50% dan 80%).
+- Toast/notifikasi tampil di panel saat ambang tercapai, sekali per periode reset untuk setiap metrik.
+- Auto Prompt opsional: saat Danger tercapai, pengaturan Auto Prompt dimatikan lebih dulu, kemudian satu prompt yang disimpan dikirim otomatis.
 - Pengiriman otomatis tidak menimpa draft yang sedang ada di kolom chat.
-- Cache pembacaan terakhir disimpan lokal di browser.
+
+## Keluar dari Chrome dan pemulihan panel
+
+- Posisi, status minimize, status buka/tutup Pengaturan, pengaturan, dan pembacaan kuota terakhir disimpan ke localStorage situs claude.ai.
+- Saat tab disembunyikan atau akan ditutup, monitor menyimpan ulang posisi dan status panel.
+- Jika Chrome hanya dipindah ke latar belakang dan tab masih dipertahankan, panel biasanya tetap ada saat kamu kembali. Android/Chrome dapat membekukan atau membuang tab untuk menghemat memori.
+- Jika Chrome benar-benar ditutup, tab dibuang, atau halaman Claude dimuat ulang, JavaScript bookmarklet tidak dapat tetap berjalan. Bookmarklet juga tidak bisa dijalankan otomatis sendiri setelah Chrome dibuka kembali. Buka claude.ai lalu jalankan bookmark **Claude Monitor** lagi; posisi, pengaturan, dan data terakhir akan dipulihkan.
+- Cache kuota ditampilkan sebagai data tersimpan, bukan data live. Jika masa reset sudah lewat, panel menandainya sebagai data lama dan menunggu respons Claude berikutnya.
+- Menghapus data situs/browser atau localStorage dapat menghapus pengaturan dan cache yang tersimpan.
 
 ## Batas penting
 
 - Untuk akun Free, angka kuota dikirim bersama metadata respons Claude. Karena itu pembacaan dan notifikasi baru dapat diperbarui setelah Claude selesai membalas; bookmarklet tidak dapat memotong balasan yang sedang berjalan pada saat angka Danger baru diterima.
+- Saat proses render, pembuatan video, atau 3D tidak menghasilkan respons/metadata limit, monitor hanya dapat menunjukkan proses terdeteksi atau menunggu data. Ia tidak bisa mengetahui token yang tepat dari proses tersebut tanpa data yang dikirim Claude.
 - Prompt otomatis yang dikirim saat Danger tetap memakai kuota Claude. Jika kuota sudah habis, Claude dapat menolak pesan tersebut.
 - Jika kolom chat berisi draft, kolom tidak ditemukan, atau tombol Kirim belum aktif, prompt otomatis dilewati/tidak dikirim. Draft pengguna tidak akan ditimpa.
-- Ini bookmarklet, bukan ekstensi. Ia hanya aktif pada tab claude.ai saat panel dijalankan; tidak bekerja di latar belakang saat tab ditutup atau browser berhenti.
+- Ini bookmarklet, bukan ekstensi. Ia tidak berjalan di latar belakang saat Chrome benar-benar ditutup atau tab dibuang.
 - Toast di panel adalah notifikasi halaman, bukan notifikasi sistem Android.
 - Pembacaan menggunakan format internal Claude yang tidak terdokumentasi dan dapat berubah sewaktu-waktu.
 
@@ -25,10 +38,10 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 1. Buka claude.ai dan login seperti biasa.
 2. Buat bookmark baru di Chrome, beri nama **Claude Monitor**.
 3. Edit alamat/URL bookmark dan isi dengan isi file [bookmarklet.txt](bookmarklet.txt).
-4. Buka claude.ai, tutup panel monitor lama jika masih terbuka, lalu refresh tab.
-5. Jalankan bookmark **Claude Monitor**.
+4. Buka claude.ai, refresh tab, lalu jalankan bookmark **Claude Monitor**.
+5. Untuk menggunakan versi kode terbaru setelah update repo, refresh halaman Claude lalu jalankan bookmarklet lagi.
 6. Buka **Pengaturan** di panel. Atur Medium dan Danger, isi prompt Danger, centang **Aktifkan Auto Prompt saat Danger**, lalu tekan **Simpan pengaturan**.
-7. Setelah data asli diterima dari respons Claude, peringatan dan Auto Prompt akan berjalan otomatis ketika ambang tercapai.
+7. Setelah data asli diterima dari respons Claude, peringatan dan Auto Prompt berjalan ketika ambang tercapai.
 
 ## Data kuota Free
 
