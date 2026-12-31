@@ -56,11 +56,25 @@
   }
   window.addEventListener("message", (event) => {
     const d = event.data;
-    if (event.origin !== location.origin || !d || d.source !== "claude-usage-monitor" || d.type !== "stream-limits") return;
-    latest = d.limits || latest;
-    render();
+    if (event.origin !== location.origin || !d || d.source !== "claude-usage-monitor") return;
     const status = document.getElementById("cmu-status");
-    if (status) status.textContent = "Data diterima · " + new Date().toLocaleTimeString();
+    if (d.type === "stream-limits") {
+      latest = d.limits || latest;
+      render();
+      if (status) status.textContent = "Data asli diterima · " + new Date().toLocaleTimeString();
+    } else if (d.type === "monitor-ready") {
+      if (status) status.textContent = "Pembaca siap · kirim pesan baru";
+    } else if (d.type === "request-seen") {
+      const route = d.route === "timeline" ? "Stream timeline tertangkap" :
+        d.route === "completion" ? "Stream chat tertangkap" : "Pengiriman terdeteksi";
+      if (status) status.textContent = route + " · membaca limit";
+    } else if (d.type === "stream-miss") {
+      if (status) status.textContent = "Balasan terbaca, metadata limit tidak ditemukan";
+    } else if (d.type === "format-miss") {
+      if (status) status.textContent = "Stream terdeteksi, format belum dikenali";
+    } else if (d.type === "read-error") {
+      if (status) status.textContent = "Gagal membaca salinan stream";
+    }
   });
   panel.querySelector("#cmu-close").addEventListener("click", () => { panel.remove(); style.remove(); });
   panel.querySelector("#cmu-refresh").addEventListener("click", () => {
