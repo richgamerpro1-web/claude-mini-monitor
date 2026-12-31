@@ -30,7 +30,7 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 ## Batas penting
 
 - Pada akun Free, persentase resmi dibaca dari metadata limit yang disertakan Claude dalam stream. Endpoint /usage dapat mengembalikan kolom kosong.
-- Pada completion SSE, T3 mencatat saat stream body berakhir secara normal. Jika T2 tercatat sebelum T3, browser menerima metadata kuota saat respons stream masih terbuka.
+- Pada completion SSE, sistem membandingkan chunk yang membawa T2 dengan jumlah chunk sampai T3. Hanya jika ada chunk lanjutan setelah chunk T2, log menyatakan metadata kuota tiba sebelum chunk terakhir; jika T2 ada di chunk terakhir, hasilnya belum terbukti.
 - Pada StreamTimeline yang tetap terhubung untuk sinkronisasi, T3 per balasan tidak selalu tersedia. Penutupan atau penggantian koneksi tidak dianggap sebagai akhir balasan.
 - T1 hanya membuktikan chunk/frame transport teramati. Bukan jumlah token, bukan ukuran pasti render/video, dan bukan bukti bahwa Claude masih menghasilkan teks yang terlihat.
 - Jika Claude tidak mengirim metadata kuota saat proses render, video, atau 3D, monitor hanya dapat menunjukkan aktivitas stream yang teramati dan menunggu data resmi. Token internal yang tidak dikirim tidak dapat dihitung.
