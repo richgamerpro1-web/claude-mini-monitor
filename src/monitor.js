@@ -177,6 +177,69 @@
     notify('request-seen', { route: 'action' });
   }
 
+  // Third path: older/mobile web clients may use XMLHttpRequest instead of fetch.
+  // Only response streams from Claude's two known chat endpoints are inspected.
+  const xhrMeta = new WeakMap();
+  try {
+    const xhrOpen = XMLHttpRequest.prototype.open;
+    const xhrSend = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function (method, url) {
+      xhrMeta.set(this, { method: String(method || 'GET').toUpperCase(), url: String(url || '') });
+      return xhrOpen.apply(this, arguments);
+    };
+    XMLHttpRequest.prototype.send = function () {
+      const meta = xhrMeta.get(this);
+      const kind = meta && classify(meta.url);
+      if (kind?.type === 'action') beginAction();
+      else if (kind) {
+        const xhr = this;
+        xhr.addEventListener('loadend', () => {
+          try {
+            const type = xhr.getResponseHeader('content-type') || '';
+            let body = null;
+            if (xhr.response instanceof ArrayBuffer) body = new Uint8Array(xhr.response);
+            else if (ArrayBuffer.isView(xhr.response)) body = new Uint8Array(xhr.response.buffer, xhr.response.byteOffset, xhr.response.byteLength);
+            else if (typeof xhr.responseText === 'string') body = xhr.responseText;
+            else if (typeof xhr.response === 'string') body = xhr.response;
+            else if (xhr.response && typeof xhr.response === 'object') body = JSON.stringify(xhr.response);
+            if (body === null) {
+              notify('format-miss', { route: kind.type, via: 'xhr', contentType: type || 'unknown' });
+              return;
+            }
+            const inferredType = type || (kind.type === 'timeline' ? 'application/connect+proto' : 'text/event-stream');
+            const response = new Response(body, { status: xhr.status || 200, headers: { 'content-type': inferredType } });
+            const scan = scannerFor(kind, inferredType);
+            notify('request-seen', { route: kind.type, via: 'xhr' });
+            if (scan) Promise.resolve(scan(response)).catch(() => notify('read-error', { via: 'xhr' }));
+            else notify('format-miss', { route: kind.type, via: 'xhr', contentType: inferredType.split(';')[0] });
+          } catch {
+            notify('read-error', { via: 'xhr' });
+          }
+        }, { once: true });
+      }
+      return xhrSend.apply(this, arguments);
+    };
+  } catch {
+    // If the browser protects XHR's prototype, fetch and Response.body remain active.
+  }
+
+  // Resource timing cannot expose response bodies, but it can tell us whether
+  // the mobile page is calling a different endpoint that our parser misses.
+  try {
+    const seenResources = new Set();
+    const observer = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const kind = classify(entry.name);
+        if (!kind || seenResources.has(entry.name)) continue;
+        seenResources.add(entry.name);
+        notify('resource-seen', { route: kind.type, via: 'performance' });
+      }
+    });
+    observer.observe({ type: 'resource', buffered: false });
+  } catch {
+    // Resource Timing is diagnostic only, never required for reading limits.
+  }
+
   function scanResponse(response, kind) {
     if (!response || handledResponses.has(response)) return;
     handledResponses.add(response);
@@ -282,6 +345,7 @@
   notify('monitor-ready', {
     fetchHook: window.fetch === wrappedFetch,
     responseBodyHook: Boolean(Object.getOwnPropertyDescriptor(Response.prototype, 'body')?.get),
+    xhrHook: typeof XMLHttpRequest !== 'undefined' && Boolean(xhrMeta),
   });
 
   function classify(input) {
