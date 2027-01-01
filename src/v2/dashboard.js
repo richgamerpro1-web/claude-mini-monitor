@@ -36,7 +36,7 @@
   let mode = "Memuat monitor";
   let lastEstimateSignature = "";
   let currentRoute = location.pathname;
-  let baseline = document.querySelectorAll('[data-testid="user-message"],[data-testid="assistant-message"],[data-testid="human-message"],[data-testid="ai-message"]').length > 0;
+  let baseline = document.querySelectorAll('[data-testid="user-message"],[data-testid="assistant-message"],[data-testid="human-message"],[data-testid="ai-message"],[data-testid="message-human"],[data-testid="message-assistant"],.font-claude-response,.\\!font-user-message,.font-user-message,[data-cds="UserMessage"]').length > 0;
   let maxRowIndex = -1;
   let maxDomIndex = -1;
   const trackedNodes = new Set();
@@ -154,9 +154,11 @@
     const view = $('[data-slot="view"]');
     const rows = history.getRange(Date.now() - 7 * DAY, Date.now());
     const official5 = rows.filter(x => x.type === "official" && x.session).map(x => ({ label: new Date(x.at).toLocaleTimeString(), value: x.session.percent, unit: "%" }));
+    const official7 = rows.filter(x => x.type === "official" && x.weekly).map(x => ({ label: new Date(x.at).toLocaleTimeString(), value: x.weekly.percent, unit: "%" }));
     const estimateRows = rows.filter(x => x.type === "estimate").map(x => ({ label: new Date(x.at).toLocaleTimeString(), value: x.estimatedTokens, unit: " tok" }));
     view.innerHTML = `
       <section class="v2-card"><strong>Kuota resmi 5 jam</strong><div class="v2-sub">Hanya sampel resmi yang diterima dari Claude.</div>${drawBars(official5)}</section>
+      <section class="v2-card"><strong>Kuota resmi 7 hari</strong><div class="v2-sub">Hanya sampel resmi mingguan.</div>${drawBars(official7)}</section>
       <section class="v2-card"><strong>Estimasi token</strong><div class="v2-sub">Seri terpisah; ini bukan kuota resmi.</div>${drawBars(estimateRows)}</section>`;
   }
   function renderHistory() {
@@ -167,7 +169,7 @@
       rows.map(item => {
         const label = item.type === "official" ? "Resmi · " + item.source : "Estimasi · visible text";
         const val = item.type === "official"
-          ? "5j " + (item.session?.percent ?? "—") + "% · 7h " + (item.weekly?.percent ?? "—") + "%"
+          ? "5j " + (item.session?.percent ?? "—") + "% · 7d " + (item.weekly?.percent ?? "—") + "%"
           : "≈ " + item.estimatedTokens + " token";
         return '<div class="v2-row"><span><strong>' + label + '</strong><br><span class="v2-muted">' + escapeHtml(new Date(item.at).toLocaleString()) + '</span></span><strong>' + escapeHtml(val) + '</strong></div>';
       }).join("") +
@@ -183,8 +185,8 @@
       </section>
       <section class="v2-card">
         <strong>Auto Stop</strong>
-        <div class="v2-sub">Status: ${autoStopEnabled ? "diaktifkan" : "nonaktif"}.</div>
-        <div class="v2-sub">Kontrol antrean otomatis belum terhubung. Karena itu, fitur ini belum dapat menghentikan apa pun dan tidak akan mengaku berhasil.</div>
+        <div class="v2-sub">BELUM TERINTEGRASI — saat ini belum ada antrean prompt yang dimiliki monitor untuk dihentikan.</div>
+        <div class="v2-sub">Tidak akan menghentikan balasan Claude yang sedang berjalan atau mengaku berhasil sebelum ada mekanisme yang terbukti.</div>
         <button data-action="autostop-info">Periksa kesiapan Auto Stop</button>
       </section>
       <section class="v2-card">
@@ -254,6 +256,8 @@
       '[data-testid="user-message"]','[data-testid="assistant-message"]',
       '[data-testid="human-message"]','[data-testid="ai-message"]',
       '[data-testid="message-human"]','[data-testid="message-assistant"]',
+      '.\\!font-user-message','.font-user-message','[data-cds="UserMessage"],'
+      '[data-testid="message-human"]','[data-testid="message-assistant"]',
       '.font-claude-response','.font-user-message','[data-cds="UserMessage"]'
     ].join(",");
     let nodes = [];
@@ -261,8 +265,8 @@
     return nodes.filter(node => !nodes.some(other => other !== node && other.contains(node)));
   }
   function roleOf(node) {
-    return node.matches('[data-testid="assistant-message"],[data-testid="ai-message"],[data-testid="message-assistant"],.font-claude-response') ||
-      Boolean(node.closest('.font-claude-response,[data-testid="assistant-message"]')) ? "assistant" : "user";
+    return node.matches('[data-testid="assistant-message"],[data-testid="ai-message"],[data-testid="message-assistant"],.font-claude-response,.font-claude-message') ||
+      Boolean(node.closest('.font-claude-response,.font-claude-message,[data-testid="assistant-message"]')) ? "assistant" : "user";
   }
   function textOf(node) {
     const content = node.querySelector('.standard-markdown,.progressive-markdown,.markdown,.prose') || node;
@@ -282,7 +286,7 @@
     const route = location.pathname;
     if (route !== currentRoute) {
       currentRoute = route;
-      baseline = true;
+      baseline = messageRoots().length > 0;
       maxRowIndex = -1;
       maxDomIndex = -1;
       trackedNodes.clear();
