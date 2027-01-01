@@ -426,21 +426,22 @@
     return !(cachedOnly && Number.isFinite(reset) && reset<=Date.now());
   }
   function displayMetricValue(key,value) {
+    // 5-hour and 7-day windows are official percentage metrics only.
+    // Never substitute an estimated token count for a missing quota value.
     if (isOfficialValueUsable(value)) return Math.round(Number(value.percentage))+"%";
-    const windowMs=key==="session"?ESTIMATE_WINDOW_5H:ESTIMATE_WINDOW_7D;
-    return "≈ "+estimatedTokens(windowMs).tokens.toLocaleString("id-ID")+" token";
+    return "—%";
   }
   function renderOne(key,value) {
     const el = panel.querySelector('[data-k="'+key+'"]');
     if (!el) return;
     if (!isOfficialValueUsable(value)) {
-      const result=estimatedTokens(key==="session"?ESTIMATE_WINDOW_5H:ESTIMATE_WINDOW_7D);
-      el.dataset.estimated="true";
-      el.querySelector(".pct").textContent="≈ "+result.tokens.toLocaleString("id-ID")+" token";
+      delete el.dataset.estimated;
+      el.querySelector(".pct").textContent="—%";
       el.querySelector(".fill").style.width="0%";
-      el.querySelector(".sub").textContent=result.messages
-        ? "Estimasi teks yang teramati · "+result.messages+" aktivitas · bukan kuota resmi"
-        : "Mulai menghitung pesan baru setelah monitor aktif · bukan kuota resmi";
+      el.querySelector(".fill").style.background="#343945";
+      el.querySelector(".sub").textContent=cachedOnly
+        ? "Data persentase tersimpan sudah kedaluwarsa"
+        : "Menunggu persentase kuota resmi dari Claude";
       return;
     }
     delete el.dataset.estimated;
@@ -460,7 +461,6 @@
     return messageText(nodes[nodes.length-1]);
   }
   function renderEstimate() {
-    scanEstimatedUsage();
     const userText=lastVisibleMessageText("user");
     const assistantText=lastVisibleMessageText("assistant");
     const chars=(userText+" "+assistantText).trim().length;
