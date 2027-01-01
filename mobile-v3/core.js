@@ -32,6 +32,7 @@
 
   function normalizeWindow(raw, mode, now) {
     if (!raw || typeof raw !== "object") return null;
+    if (raw.utilization === null || raw.utilization === undefined || raw.utilization === "") return null;
     const n = Number(raw.utilization);
     if (!Number.isFinite(n)) return null;
     let percent;
@@ -42,11 +43,13 @@
       if (n < 0 || n > 1) return null;
       percent = n * 100;
     }
-    const resetAt = toResetMs(raw.resets_at ?? raw.reset_at ?? raw.resetAt);
-    if (!Number.isFinite(resetAt) || resetAt <= (Number.isFinite(now) ? now : Date.now())) return null;
+    const rawReset = raw.resets_at ?? raw.reset_at ?? raw.resetAt;
+    const resetAt = toResetMs(rawReset);
+    if (rawReset !== null && rawReset !== undefined && rawReset !== "" &&
+        (!Number.isFinite(resetAt) || resetAt <= (Number.isFinite(now) ? now : Date.now()))) return null;
     return {
       percent: Math.round(percent * 10) / 10,
-      resetAt,
+      resetAt: Number.isFinite(resetAt) ? resetAt : null,
       status: raw.status === "exceeded_limit" || raw.status === 3 ? "exceeded_limit" : "within_limit"
     };
   }
@@ -98,9 +101,14 @@
     if (!snapshot) return null;
     const t = Number.isFinite(now) ? now : Date.now();
     const next = { ...snapshot };
+    let changed = false;
     for (const key of ["fiveHour", "weekly"]) {
-      if (next[key] && (!Number.isFinite(next[key].resetAt) || next[key].resetAt <= t)) next[key] = null;
+      if (next[key] && Number.isFinite(next[key].resetAt) && next[key].resetAt <= t) {
+        next[key] = null;
+        changed = true;
+      }
     }
+    if (!changed) return snapshot;
     return next.fiveHour || next.weekly ? next : null;
   }
 
