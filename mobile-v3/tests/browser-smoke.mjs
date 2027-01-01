@@ -122,7 +122,7 @@ try {
       const rows = panel.innerText;
       return rows.includes(k);
     });
-  }, { timeout: 10000 });
+  }, null, { timeout: 10000 });
 
   // Verify the official snapshot is persisted per organization and survives a new chat route.
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("cmu_mobile_v3_org_org_test123")));
