@@ -20,8 +20,8 @@
     "estimator.js",
     "history-store.js",
     "thresholds.js",
-    "bridge.js",
-    "dashboard.js"
+    "dashboard.js",
+    "bridge.js"
   ];
   const load = (file) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
