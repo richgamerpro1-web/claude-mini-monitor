@@ -438,6 +438,7 @@
   // header only says that a reply went by.
   const FRAME_HEADER = 5;
   const MAX_FRAME = 4 * 1024 * 1024;
+  const MAX_DECOMPRESSED_FRAME = 8 * 1024 * 1024;
   const MAX_DEPTH = 8;
   const RESET_AHEAD_S = 8 * 24 * 60 * 60;
   const RECENT_KEYS = 32;
@@ -492,12 +493,55 @@
     }, MISS_QUIET_MS);
   }
 
+  // A quota event can itself be inside a gzip-compressed Connect frame.
+  // Decompress only the frame bytes, cap the expanded size, then pass the bytes
+  // to the protobuf reader. No prompt or reply text is decoded or stored.
+  async function readCompressedFrame(payload) {
+    if (typeof DecompressionStream !== 'function' || typeof Blob === 'undefined') {
+      if (!gzipUnsupportedNotified) {
+        gzipUnsupportedNotified = true;
+        notify('format-miss', { route:'timeline', via:'gzip-decompression-unsupported' });
+      }
+      return;
+    }
+    let reader = null;
+    try {
+      const stream = new Blob([payload]).stream().pipeThrough(new DecompressionStream('gzip'));
+      reader = stream.getReader();
+      const chunks = [];
+      let total = 0;
+      for (;;) {
+        const {done,value} = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > MAX_DECOMPRESSED_FRAME) {
+          await reader.cancel().catch(() => {});
+          notify('format-miss', { route:'timeline', via:'gzip-frame-size-cap' });
+          return;
+        }
+        chunks.push(value);
+      }
+      const expanded = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        expanded.set(chunk,offset);
+        offset += chunk.byteLength;
+      }
+      readFrame(expanded);
+    } catch {
+      try { await reader?.cancel(); } catch {}
+      notify('read-error', { via:'timeline-gzip' });
+    }
+  }
+
+  let gzipUnsupportedNotified = false;
+
   async function scanTimeline(body) {
     if (!body) return;
     const reader = body.getReader();
     const queue = byteQueue();
-    let frame = null;  // header of the frame being collected
-    let skip = 0;      // bytes left of a frame that is dropped unread
+    let frame = null;
+    let skip = 0;
     let bytes = 0;
     for (;;) {
       const { done, value } = await reader.read();
@@ -519,29 +563,30 @@
           if (flags & 0x02) { skip = length; continue; }
           if (flags & 0x01) {
             noteReplyFrame();
+            frame = { length, compressed:true };
+          } else if (flags === 0x00) {
+            frame = { length, compressed:false };
+          } else {
             skip = length;
             continue;
           }
-          if (flags !== 0x00) { skip = length; continue; }
-          frame = { length };
         }
         if (queue.size < frame.length) break;
-        const payload = queue.take(frame.length);
+        const current = frame;
+        const payload = queue.take(current.length);
         frame = null;
-        readFrame(payload);
+        if (current.compressed) await readCompressedFrame(payload);
+        else readFrame(payload);
       }
     }
   }
 
-  // The same stream as server-sent events (observed 2026-12-05): each `data:`
-  // line is one of the frames above, header included, in base64. A line's
-  // first 8 characters give the header: a reply frame or the end frame goes no
-  // further. Only a plain frame is decoded whole, to bytes, for readFrame.
+  // Some Claude builds expose the same Connect frames as base64 SSE data lines.
   async function scanTimelineEvents(body) {
     if (!body) return;
     const reader = body.getReader();
-    let carry = null;      // start of a line the previous chunk cut off
-    let skipping = false;  // inside a line too long to be the limits frame
+    let carry = null;
+    let skipping = false;
     let bytes = 0;
     for (;;) {
       const { done, value } = await reader.read();
@@ -550,7 +595,7 @@
       if (bytes > MAX_BYTES) { reader.cancel().catch(() => {}); return; }
       let start = 0;
       for (let nl = value.indexOf(0x0A); nl !== -1; nl = value.indexOf(0x0A, start)) {
-        if (!skipping) timelineEvent(carry ? concat(carry, value.subarray(start, nl)) : value.subarray(start, nl));
+        if (!skipping) await timelineEvent(carry ? concat(carry, value.subarray(start, nl)) : value.subarray(start, nl));
         carry = null;
         skipping = false;
         start = nl + 1;
@@ -558,8 +603,8 @@
       if (!skipping && start < value.length) {
         carry = carry ? concat(carry, value.subarray(start)) : value.slice(start);
         if (carry.length > MAX_LINE) {
-          // Still marks a reply, from the header alone.
-          eventHeader(carry);
+          const head = eventHeader(carry);
+          if (head && (head.flags & 0x01) && !(head.flags & 0x02)) noteReplyFrame();
           carry = null;
           skipping = true;
         }
@@ -567,34 +612,35 @@
     }
   }
 
-  function timelineEvent(line) {
+  async function timelineEvent(line) {
     const head = eventHeader(line);
-    if (!head || head.flags !== 0x00) return;
+    if (!head) return;
     const end = line[line.length - 1] === 0x0D ? line.length - 1 : line.length;
     const frames = fromBase64(line, head.at, end);
     if (!frames) return;
-    // One frame per event so far; any that follow it in the line are read too.
     for (let pos = 0; pos + FRAME_HEADER <= frames.length;) {
       const flags = frames[pos];
       const next = pos + FRAME_HEADER + frameLength(frames, pos);
       if (next > frames.length) return;
-      if (flags & 0x02) { /* end of stream */ }
-      else if (flags & 0x01) noteReplyFrame();
-      else if (flags === 0x00) readFrame(frames.subarray(pos + FRAME_HEADER, next));
+      const payload = frames.subarray(pos + FRAME_HEADER, next);
+      if (flags & 0x02) {
+        // End-of-stream trailer.
+      } else if (flags & 0x01) {
+        noteReplyFrame();
+        await readCompressedFrame(payload);
+      } else if (flags === 0x00) {
+        readFrame(payload);
+      }
       pos = next;
     }
   }
 
-  // The header of the frame a `data:` line starts with, or null for any other
-  // line. A compressed frame is a reply going by.
   function eventHeader(line) {
     if (!startsWith(line, DATA_PREFIX)) return null;
     const at = line[DATA_PREFIX.length] === 0x20 ? DATA_PREFIX.length + 1 : DATA_PREFIX.length;
     const head = line.length >= at + 8 ? fromBase64(line, at, at + 8) : null;
     if (!head || head.length < FRAME_HEADER) return null;
-    const flags = head[0];
-    if (!(flags & 0x02) && (flags & 0x01)) noteReplyFrame();
-    return { flags, at };
+    return { flags:head[0], at };
   }
 
   function frameLength(bytes, pos) {
