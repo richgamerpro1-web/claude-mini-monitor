@@ -258,7 +258,7 @@ async function startTimeline(response,contentType){
  const reader=clone.body&&clone.body.getReader?clone.body.getReader():null;if(!reader)return;
  let first=false;
  const processFrame=async frame=>{if(frame.flags&2)return;let payload=frame.payload;if(frame.flags&1)payload=await gunzip(payload);timelinePayload(payload);};
- let frameQueue=Promise.resolve();const parser=C.createTimelineFrameParser(frame=>{frameQueue=frameQueue.then(()=>processFrame(frame)).catch(e=>log("Frame decode gagal",e.message));},{maxFrameBytes:4*1024*1024});
+ let frameQueue=Promise.resolve(),queuedFrames=0;const parser=C.createTimelineFrameParser(frame=>{if(queuedFrames>=64){log("Frame dilewati","antrean decode penuh; membatasi penggunaan memori");return;}queuedFrames++;frameQueue=frameQueue.then(()=>processFrame(frame)).catch(e=>log("Frame decode gagal",e.message)).finally(()=>{queuedFrames--;});},{maxFrameBytes:4*1024*1024});
  try{
   if(contentType.includes("text/event-stream")){
    const decoder=new TextDecoder();let carry="";
