@@ -28,17 +28,14 @@ function fieldDouble(field, value) {
   new DataView(b.buffer).setFloat64(0, value, true);
   return concat(vi(field * 8 + 1), b);
 }
-function connectFrame(payload) {
+function connectFrame(flags, payload) {
   const len = payload.length;
-  return concat(Uint8Array.of(0, (len >>> 24) & 255, (len >>> 16) & 255, (len >>> 8) & 255, len & 255), payload);
+  return concat(Uint8Array.of(flags, (len >>> 24) & 255, (len >>> 16) & 255, (len >>> 8) & 255, len & 255), payload);
 }
 function timelineQuotaPayload() {
-  const timestamp = fieldVarint(1, 1790000000);
-  const window = concat(fieldVarint(1, 1), concat(fieldBytes(2, timestamp), fieldDouble(3, 0.65)));
-  const entry = concat(fieldBytes(1, "5h"), fieldBytes(2, window));
-  const limit = fieldBytes(13, entry);
-  const event = fieldBytes(4, limit);
-  return fieldBytes(1, event);
+  const timestamp = fieldVarint(17, Math.floor(Date.now() / 1000) + 3600);
+  const window = concat(fieldBytes(5, "5h"), concat(timestamp, fieldDouble(9, 0.65)));
+  return fieldBytes(22, fieldBytes(6, window));
 }
 function timelineStatusPayload(status) {
   const conversation = concat(fieldBytes(1, "c-test"), fieldVarint(3, status));
@@ -85,7 +82,7 @@ test("bridge emits T0 when PerformAction is sent", async () => {
 });
 
 test("bridge reads StreamTimeline Connect frames and emits only official quota", async () => {
-  const frame = connectFrame(timelineQuotaPayload());
+  const frame = connectFrame(0, timelineQuotaPayload());
   const h = setupBridge(async input => {
     const url = String(input);
     if (url.includes("StreamTimeline")) {
@@ -123,7 +120,7 @@ test("bridge handles completion SSE message_limit metadata", async () => {
 });
 
 test("StreamTimeline transport trailer is not falsely reported as reply end", async () => {
-  const frames = concat(connectFrame(timelineStatusPayload(2)), connectFrame(2, new Uint8Array(0)));
+  const frames = concat(connectFrame(0, timelineStatusPayload(2)), connectFrame(2, new Uint8Array(0)));
   const h = setupBridge(async input => {
     if (String(input).includes("StreamTimeline")) {
       return new Response(frames, { headers: { "content-type": "application/connect+proto" } });
