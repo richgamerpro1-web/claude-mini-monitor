@@ -2,6 +2,12 @@
 
 Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasang aplikasi atau browser lain.
 
+## Program baru: Mobile V3 untuk Chrome Android
+
+Versi Mobile V3 dibuat di folder terpisah dan tidak menimpa bookmarklet legacy atau V2. Untuk Chrome Android, gunakan [bookmarklet-mobile-v3.txt](bookmarklet-mobile-v3.txt), yang hanya memuat launcher kecil dari GitHub. Source dan daftar fitur ada di [mobile-v3/README.md](mobile-v3/README.md), [FEATURE_MAP.md](mobile-v3/FEATURE_MAP.md), dan [TEST_PLAN.md](mobile-v3/TEST_PLAN.md).
+
+Mobile V3 menyimpan persentase kuota server per organisasi sehingga pembacaan terakhir tetap terlihat ketika berpindah ke chat baru. Untuk akun Free, pembacaan dapat menunggu metadata message_limit dari balasan; bila Claude tidak mengirim window 7 hari, kartu mingguan tetap — dan tidak dibuat angka palsu. Bookmarklet adalah pemasangan terlambat, bukan document_start, sehingga tangkapan StreamTimeline yang sudah berjalan sebelum bookmarklet dipasang tidak dijamin.
+
 ## Fitur
 
 - Panel mengambang: persentase kuota resmi 5 jam dan mingguan, dengan countdown reset.
