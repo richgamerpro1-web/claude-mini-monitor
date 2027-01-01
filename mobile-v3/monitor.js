@@ -29,6 +29,60 @@ let hidden=false, compact=jsonRead("cmu_mobile_v3_compact",false)===true, minimi
 let maxed=false, normalRect=null, drag=null, busyChats=new Set();
 const baseline=new Set();
 
+const style=document.createElement("style");
+style.id=STYLE;
+style.textContent=
+"#"+ID+"{position:fixed;z-index:2147483645;right:10px;bottom:88px;width:min(380px,94vw);max-width:94vw;max-height:82vh;min-height:150px;overflow:auto;resize:both;background:#111827;color:#f5f7fb;border:1px solid #475569;border-radius:15px;box-shadow:0 10px 34px #0008;font:13px/1.42 system-ui,-apple-system,Roboto,Arial,sans-serif;box-sizing:border-box;overscroll-behavior:contain}"+
+"#"+ID+" *{box-sizing:border-box}"+
+"#"+ID+" button,#"+ID+" input,#"+ID+" textarea{font:inherit}"+
+"#"+ID+" button{border:1px solid #475569;background:#263449;color:#f8fafc;border-radius:8px;padding:7px 9px;min-height:34px;cursor:pointer;touch-action:manipulation}"+
+"#"+ID+" .m3-head{position:sticky;top:0;z-index:3;background:#1d293b;padding:9px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px;touch-action:none;user-select:none}"+
+"#"+ID+" .m3-title{font-weight:750;font-size:13px}"+
+"#"+ID+" .m3-controls{display:flex;gap:3px;flex-wrap:nowrap}"+
+"#"+ID+" .m3-controls button{min-width:28px;padding:4px 5px;min-height:30px}"+
+"#"+ID+" .m3-body{padding:10px;display:grid;gap:9px}"+
+"#"+ID+" .m3-tabs{display:flex;gap:5px;overflow-x:auto;padding-bottom:2px}"+
+"#"+ID+" .m3-tabs button{white-space:nowrap;min-height:32px;padding:5px 9px;font-size:12px}"+
+"#"+ID+" .m3-tabs button[aria-selected=true]{background:#3c5678;border-color:#9abbe6}"+
+"#"+ID+" .m3-status{font-size:11px;color:#c5d2e4;overflow-wrap:anywhere}"+
+"#"+ID+" .m3-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}"+
+"#"+ID+" .m3-card{min-width:0;background:#1c2737;border:1px solid #344257;border-radius:11px;padding:10px}"+
+"#"+ID+" .m3-label{font-size:11px;color:#bac7da}"+
+"#"+ID+" .m3-number{font-size:25px;font-weight:800;line-height:1.2;margin:4px 0;letter-spacing:-.5px;font-variant-numeric:tabular-nums}"+
+"#"+ID+" .m3-sub{font-size:10px;color:#aebbd0;overflow-wrap:anywhere;margin-top:4px}"+
+"#"+ID+" .m3-track{height:8px;background:#364357;border-radius:8px;overflow:hidden;margin-top:7px}"+
+"#"+ID+" .m3-fill{height:100%;width:0;background:#65c69a;border-radius:8px;transition:width .18s ease}"+
+"#"+ID+" .m3-fill.warn{background:#e5b85f}#"+ID+" .m3-fill.danger{background:#f07878}"+
+"#"+ID+" .m3-empty{padding:12px;text-align:center;border:1px dashed #526078;border-radius:10px;color:#c0ccde;font-size:11px}"+
+"#"+ID+" .m3-row{display:flex;justify-content:space-between;align-items:flex-start;gap:9px;padding:7px 0;border-bottom:1px solid #334155}"+
+"#"+ID+" .m3-row:last-child{border-bottom:0}"+
+"#"+ID+" .m3-setting{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0}"+
+"#"+ID+" input[type=number]{width:68px;background:#0d1523;color:#fff;border:1px solid #526078;border-radius:7px;padding:6px}"+
+"#"+ID+" textarea{width:100%;min-height:70px;background:#0d1523;color:#fff;border:1px solid #526078;border-radius:8px;padding:8px;resize:vertical}"+
+"#"+ID+" input[type=checkbox]{width:18px;height:18px;accent-color:#91b4e4}"+
+"#"+ID+" .m3-log{max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1220;border-radius:8px;padding:8px;font:10px/1.45 ui-monospace,monospace}"+
+"#"+ID+" .m3-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}"+
+"#"+ID+" .m3-note{padding:8px;border-radius:8px;background:#263449;color:#c8d5e8;font-size:10px}"+
+"#"+ID+"[data-minimized=true] .m3-body{display:none}"+
+"#"+ID+"[data-compact=true] .m3-tabs,#"+ID+"[data-compact=true] .m3-estimates,#"+ID+"[data-compact=true] .m3-details{display:none}"+
+"#"+ID+"[data-maximized=true]{left:3vw!important;top:4vh!important;right:auto!important;bottom:auto!important;width:94vw!important;height:90vh!important;max-height:90vh!important;resize:none}"+
+"#"+FAB+"{position:fixed;z-index:2147483646;right:12px;bottom:88px;background:#203047;color:#fff;border:1px solid #8aa7cc;border-radius:999px;padding:10px 13px;font:12px system-ui;box-shadow:0 5px 18px #0008}";
+document.head.appendChild(style);
+const panel=document.createElement("section");
+panel.id=ID;
+panel.dataset.minimized=String(minimized);
+panel.dataset.compact=String(compact);
+panel.innerHTML=
+'<div class="m3-head"><div class="m3-title">Claude Mini Monitor · Mobile V3</div>'+
+'<div class="m3-controls"><button data-action="smaller" title="Perkecil">−</button><button data-action="larger" title="Perbesar">+</button><button data-action="compact" title="Ringkas">↔</button><button data-action="maximize" title="Maksimalkan">□</button><button data-action="minimize" title="Minimalkan">⌄</button><button data-action="close" title="Sembunyikan">×</button></div></div>'+
+'<div class="m3-body"><div class="m3-status" data-slot="status">Memulai pembacaan kuota…</div>'+
+'<nav class="m3-tabs"><button data-view="summary" aria-selected="true">Utama</button><button data-view="history" aria-selected="false">Riwayat</button><button data-view="settings" aria-selected="false">Pengaturan</button><button data-view="evidence" aria-selected="false">Bukti</button></nav>'+
+'<main data-slot="view"></main></div>';
+document.body.appendChild(panel);
+const fab=document.createElement("button");
+fab.id=FAB;fab.textContent="Buka Claude Monitor";fab.hidden=true;
+document.body.appendChild(fab);
+
 function readConversationId(){const m=location.pathname.match(/\/chat\/([A-Za-z0-9_-]{8,80})/);return m?m[1]:"new";}
 function keyForOrg(id){return PREFIX+id;}
 function safeCookie(name){try{const m=document.cookie.match(new RegExp("(?:^|;\\s*)"+name+"=([^;]+)"));return m?decodeURIComponent(m[1]):null;}catch{return null;}}
