@@ -390,6 +390,7 @@ head.addEventListener("pointerup",stopDrag);head.addEventListener("pointercancel
 document.addEventListener("input",inputHandler,true);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshUsage();});
 window.addEventListener("pagehide",persist);
+let resizeSaveTimer=null;if(typeof ResizeObserver==="function"){const panelResizeObserver=new ResizeObserver(()=>{if(maxed||panel.style.display==="none")return;clearTimeout(resizeSaveTimer);resizeSaveTimer=setTimeout(()=>{const rect=panel.getBoundingClientRect();jsonWrite("cmu_mobile_v3_position",{left:rect.left,top:rect.top,width:rect.width,height:rect.height});},600);});panelResizeObserver.observe(panel);}
 const savedPos=jsonRead("cmu_mobile_v3_position",null);if(savedPos&&Number.isFinite(savedPos.left)&&Number.isFinite(savedPos.top)){panel.style.left=Math.max(0,Math.min(innerWidth-180,savedPos.left))+"px";panel.style.top=Math.max(0,Math.min(innerHeight-60,savedPos.top))+"px";panel.style.right="auto";panel.style.bottom="auto";if(Number.isFinite(savedPos.width))panel.style.width=Math.max(280,Math.min(innerWidth-12,savedPos.width))+"px";if(Number.isFinite(savedPos.height))panel.style.height=Math.max(150,Math.min(innerHeight*.82,savedPos.height))+"px";}
 installBridge();setTimeout(()=>captureMessages(true),1400);
 const cOrg=cookieOrg();if(cOrg)loadOrg(cOrg);
