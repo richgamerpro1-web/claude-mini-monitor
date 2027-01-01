@@ -34,7 +34,7 @@ function connectFrame(flags, payload) {
 test("SSE parser handles chunk boundaries and dispatches message_limit", () => {
   const seen = [];
   const p = stream.createSseParser(value => seen.push(value));
-  p.push('event: message_limit\ndata: {"type":"message_limit","message_limit":{"windows":');
+  p.push('event: message_limit\ndata: {"type":"message_limit","message_limit":{"windows":{');
   p.push('"5h":{"utilization":0.25}}}}\n\n');
   assert.equal(seen.length, 1);
   assert.equal(seen[0].windows["5h"].utilization, 0.25);
