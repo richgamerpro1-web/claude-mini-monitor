@@ -4,9 +4,9 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 
 ## Fitur
 
-- Panel mengambang: pemakaian 5 jam dan mingguan, dengan countdown reset.
-- Jika data kuota resmi kosong, angka **5 jam** dan **Mingguan (7 hari)** menampilkan estimasi token dari teks pesan baru yang teramati selama monitor aktif; bukan persentase atau kuota resmi. Riwayat pesan yang sudah ada saat monitor mulai atau saat chat lain dibuka tidak otomatis dihitung sebagai penggunaan baru.
-- Angka ketiga **Perkiraan** menghitung kasar teks pesan pengguna + balasan terakhir yang terlihat (sekitar 1 token per 4 karakter). Bukan angka kuota atau token resmi.
+- Panel mengambang: persentase kuota resmi 5 jam dan mingguan, dengan countdown reset.
+- **5 jam** dan **Mingguan (7 hari)** hanya menampilkan data resmi dari endpoint penggunaan Claude (untuk paket berbayar) atau metadata kuota yang menyertai balasan Claude (untuk Free). Estimasi tidak pernah menggantikan angka kuota resmi.
+- Angka ketiga **Total estimasi chat (7 hari)** menjumlahkan teks pesan pengguna dan balasan Claude yang terpantau. Prompt berikutnya ditambahkan ke total sebelumnya; ini perkiraan kasar sekitar 1 token per 4 karakter, bukan angka resmi dari Claude.
 - Panel mengambang dapat digeser dengan jari dan ukurannya dapat diperkecil/diperbesar melalui tombol − dan +.
 - Tombol □ memaksimalkan panel, tombol ▣ mengembalikan ukuran, dan tombol minus meminimalkan panel tanpa menghapusnya.
 - Mode ringkas menampilkan tiga angka 5 jam, mingguan, dan perkiraan; tombol ↗ kembali ke dashboard lengkap.
@@ -74,9 +74,16 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 Bundle bookmarklet ada di `src/monitor.js`; pembaca stream ada di `src/stream-reader.js` dan diadaptasi dari proyek open-source [Claude Monitor](https://github.com/claude-monitor/claude-monitor-browser-extension). Pola pengiriman prompt pada halaman Claude dipelajari dari [Claude Auto-Continue](https://github.com/aditya-rai-1/Claude-Auto-Continue). Proyek ini independen dan tidak berafiliasi dengan Anthropic.
 
 
-## Cara kerja estimasi 5 jam dan mingguan
+## Sumber kuota resmi 5 jam dan mingguan
 
-- Monitor mengamati teks pesan baru yang muncul atau bertambah pada percakapan aktif, menyimpan waktu serta jumlah karakter secara lokal, lalu memperkirakan token dengan patokan kasar 1 token per 4 karakter.
-- Angka 5 jam menjumlahkan aktivitas yang teramati pada 5 jam terakhir; mingguan menjumlahkan aktivitas yang teramati pada 7 hari terakhir.
-- Pesan lama yang sudah tampil ketika monitor mulai, atau ketika pengguna berpindah ke percakapan lain, dijadikan patokan awal dan tidak dianggap sebagai penggunaan baru.
-- Angka ini hanya perkiraan teks yang terlihat di tab tersebut. Teks tersembunyi, konteks sistem, file, gambar, proses tool, dan aktivitas di tab/perangkat lain tidak terhitung. Estimasi bukan ukuran resmi kuota Claude.
+- Untuk paket berbayar, monitor meminta data ke endpoint penggunaan first-party Claude: `/api/organizations` dan `/api/organizations/{id}/usage`. Angka yang dipakai berasal dari field kuota pada respons tersebut.
+- Untuk paket Free, endpoint `/usage` dapat mengembalikan semua bucket kosong. Sumber resmi yang tersedia untuk Free adalah metadata limit pada stream balasan Claude: event `message_limit` atau frame limit `StreamTimeline`.
+- Jika belum ada data resmi yang diterima, panel menampilkan `—%`; angka estimasi tidak akan disamarkan sebagai kuota.
+- Bookmarklet baru dapat berjalan setelah halaman dibuka. Bila stream `StreamTimeline` sudah aktif dan sedang dibaca Claude sebelum bookmarklet dipasang, bookmarklet tidak dapat membaca ulang body stream yang sudah terkunci. Ia menunggu stream baru atau reconnect berikutnya. Ini batas teknis bookmarklet; bukan bukti bahwa Claude tidak memiliki kuota.
+
+## Cara kerja total estimasi chat
+
+- Monitor memindai pesan pengguna dan balasan Claude yang terlihat setelah pemantauan dimulai. Karakter baru dari setiap prompt dan balasan ditambahkan ke riwayat lokal; prompt kedua, ketiga, dan seterusnya menambah total, bukan mengganti angka prompt sebelumnya.
+- Total yang ditampilkan adalah akumulasi aktivitas yang terpantau dalam 7 hari terakhir, diperkirakan dengan patokan kasar 1 token per 4 karakter.
+- Pesan lama yang sudah ada saat monitor pertama kali memindai percakapan dijadikan baseline dan tidak dihitung sebagai aktivitas baru.
+- Teks tersembunyi, konteks sistem, file, gambar, proses tool, dan aktivitas di tab/perangkat lain tidak terhitung. Angka ini hanya estimasi teks terlihat, bukan hitungan token atau kuota resmi Claude.
