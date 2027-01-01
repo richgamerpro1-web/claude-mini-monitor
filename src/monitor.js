@@ -311,6 +311,15 @@
     } catch {}
     return String(copy.innerText || copy.textContent || "").replace(/\\s+/g," ").trim();
   }
+  function estimateHash(value) {
+    let hash=0x811c9dc5;
+    const source=String(value||"");
+    for(let i=0;i<source.length;i++) {
+      hash^=source.charCodeAt(i);
+      hash=Math.imul(hash,0x01000193);
+    }
+    return (hash>>>0).toString(16);
+  }
   function messageIdentity(node,role,text,conversation) {
     const row = node.closest('[data-testid="transcript-row"][data-index]');
     if (row) {
@@ -350,13 +359,14 @@
     }
     const nodes = messageRoots();
     if (!nodes.length) return;
+    const conversationKey = "c"+estimateHash(route);
     if (estimateBaselinePending) {
       if (estimateRouteChangedAt && now-estimateRouteChangedAt<1400) return;
       nodes.forEach((node,index) => {
         const role = messageRole(node);
         const text = messageText(node);
         if (!text) return;
-        const identity = messageIdentity(node,role,text,route);
+        const identity = messageIdentity(node,role,text,conversationKey);
         estimateTrack.set(identity.key,{lastChars:text.length,role});
         if (identity.rowIndex!==null) estimateMaxRowIndex=Math.max(estimateMaxRowIndex,identity.rowIndex);
         estimateMaxDomIndex=Math.max(estimateMaxDomIndex,index);
