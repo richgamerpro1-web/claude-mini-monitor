@@ -16,7 +16,7 @@
     '<div id="cmu-compact"><span>5j <b id="cmu-mini-session">—%</b><i class="mini-track"><i class="mini-fill" id="cmu-mini-session-fill"></i></i></span><span>7h <b id="cmu-mini-weekly">—%</b><i class="mini-track"><i class="mini-fill" id="cmu-mini-weekly-fill"></i></i></span><span>Est <b id="cmu-mini-estimate">—%</b><i class="mini-track"><i class="mini-fill estimate-mini-fill" id="cmu-mini-estimate-fill"></i></i></span><button id="cmu-compact-expand" title="Buka dashboard lengkap">↗</button></div>',
     '<div class="metric" data-k="session"><div class="line"><span>5 jam</span><span class="pct">Menunggu data</span></div><div class="track"><div class="fill"></div></div><div class="sub">Reset: —</div></div>',
     '<div class="metric" data-k="weekly"><div class="line"><span>Mingguan (7 hari)</span><span class="pct">Menunggu data</span></div><div class="track"><div class="fill"></div></div><div class="sub">Reset: —</div></div>',
-    '<div class="metric estimate" data-k="estimate"><div class="line"><span>Perkiraan chat</span><span class="pct" id="cmu-estimate-value">—%</span></div><div class="track"><div class="fill" id="cmu-estimate-fill"></div></div><div class="sub" id="cmu-estimate-sub">Menunggu teks chat yang terlihat</div></div>',
+    '<div class="metric estimate" data-k="estimate"><div class="line"><span>Total estimasi chat (7 hari)</span><span class="pct" id="cmu-estimate-value">—%</span></div><div class="track"><div class="fill" id="cmu-estimate-fill"></div></div><div class="sub" id="cmu-estimate-sub">Menunggu teks chat yang terlihat</div></div>',
     '<div class="foot"><span id="cmu-status">Aktif · tunggu respons Claude</span><div style="display:flex;gap:5px"><button id="cmu-evidence-toggle">Bukti</button><button id="cmu-settings-toggle">Pengaturan</button></div></div>',
     '<div id="cmu-evidence" class="evidence" hidden>',
     '<b>Bukti Mode · waktu lokal browser</b>',
@@ -462,10 +462,9 @@
   }
   const ESTIMATE_BAR_CAP_TOKENS = 10000;
   function renderEstimate() {
-    const userText=lastVisibleMessageText("user");
-    const assistantText=lastVisibleMessageText("assistant");
-    const chars=(userText+" "+assistantText).trim().length;
-    const tokens=chars?Math.ceil(chars/4):0;
+    const total=estimatedTokens(ESTIMATE_WINDOW_7D);
+    const chars=total.chars;
+    const tokens=total.tokens;
     const percentage=chars?Math.min(100,Math.round(tokens/ESTIMATE_BAR_CAP_TOKENS*100)):0;
     if ($("#cmu-estimate-value")) $("#cmu-estimate-value").textContent=chars?"≈ "+percentage+"%":"—%";
     const fill=$("#cmu-estimate-fill");
@@ -474,8 +473,8 @@
       fill.style.background="#e9b95b";
     }
     if ($("#cmu-estimate-sub")) $("#cmu-estimate-sub").textContent=chars
-      ? "≈ "+tokens.toLocaleString("id-ID")+" token · skala bar 10.000 token = 100% · bukan kuota resmi"
-      : "Menunggu teks chat yang terlihat";
+      ? "≈ "+tokens.toLocaleString("id-ID")+" token · "+total.messages+" pesan terpantau · akumulasi 7 hari · bukan kuota resmi"
+      : "Menunggu pesan baru untuk mulai menghitung total";
     if ($("#cmu-mini-estimate")) $("#cmu-mini-estimate").textContent=chars?"≈"+percentage+"%":"—%";
     const miniFill=$("#cmu-mini-estimate-fill");
     if (miniFill) miniFill.style.width=percentage+"%";
@@ -610,13 +609,26 @@
     if (event.origin!==location.origin || !d || d.source!=="claude-usage-monitor") return;
     const status = $("#cmu-status");
     if (d.type==="stream-limits") {
-      latest = d.limits || latest;
+      latest = {
+        session: d.limits?.session || latest.session,
+        weekly: d.limits?.weekly || latest.weekly
+      };
       cachedAt = Date.now();
       cachedOnly = false;
       try { localStorage.setItem(CACHE_KEY,JSON.stringify({limits:latest,savedAt:cachedAt,orgId:d.orgId||null})); } catch {}
       render();
-      if (status) status.textContent = "Data asli diterima · "+new Date().toLocaleTimeString();
+      if (status) status.textContent = (d.dataSource === "usage-api"
+        ? "Data resmi dari API /usage diterima"
+        : "Data resmi dari balasan Claude diterima")+" · "+new Date().toLocaleTimeString();
       evaluateThresholds(d.orgId || null);
+    } else if (d.type==="official-empty") {
+      if (status && !latest.session && !latest.weekly) {
+        status.textContent = d.plan === "Free"
+          ? "Akun Free: API /usage resmi kosong; menunggu metadata dari balasan Claude"
+          : "API /usage tidak mengirim persentase kuota";
+      }
+    } else if (d.type==="official-api-error") {
+      if (status && !latest.session && !latest.weekly) status.textContent = "Gagal membaca API resmi /usage";
     } else if (d.type==="evidence-start" || d.type==="evidence-activity" || d.type==="evidence-quota" || d.type==="evidence-end") {
       receiveEvidence(d);
     } else if (d.type==="monitor-ready") {
@@ -791,8 +803,14 @@
     clampPanelPosition(r.left,r.top,true);
   }
   fillSettings();
+  try { scanEstimatedUsage(); } catch {}
   render();
   renderEvidence();
+  setInterval(() => {
+    if (document.visibilityState === "visible") {
+      try { scanEstimatedUsage(); } catch {}
+    }
+  },1500);
   setInterval(render,1000);
   window.addEventListener("pagehide",persistPanelState);
   document.addEventListener("visibilitychange",() => {
@@ -1125,10 +1143,83 @@
     return null;
   }
 
-  function post(limits, orgId, eventKey, reply) {
+  function post(limits, orgId, eventKey, reply, dataSource) {
     if (!limits.session && !limits.weekly) return false;
-    window.postMessage({ source: 'claude-usage-monitor', type: 'stream-limits', limits, orgId, eventKey, reply }, location.origin);
+    window.postMessage({
+      source: 'claude-usage-monitor',
+      type: 'stream-limits',
+      limits, orgId, eventKey, reply,
+      dataSource: dataSource || 'reply-stream'
+    }, location.origin);
     return true;
+  }
+
+  function apiWindow(bucket) {
+    if (!bucket || typeof bucket !== 'object') return null;
+    const rawPct = bucket.utilization ?? bucket.percent;
+    const percentage = Number(rawPct);
+    const rawReset = bucket.resets_at;
+    const resetTime = typeof rawReset === 'number'
+      ? (rawReset > 1e12 ? rawReset : rawReset * 1000)
+      : Date.parse(rawReset || '');
+    if (!Number.isFinite(percentage) || percentage < 0 ||
+        !Number.isFinite(resetTime) || resetTime <= 0) return null;
+    return { percentage: Math.min(100, percentage), resetTime };
+  }
+
+  let officialUsagePlan = 'unknown';
+
+  async function refreshOfficialUsageApi() {
+    try {
+      const options = {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+        headers: { Accept: 'application/json, text/plain, */*' }
+      };
+      const orgResponse = await previousFetch.call(window, '/api/organizations', options);
+      if (!orgResponse.ok) throw new Error('organizations-http');
+      const orgPayload = await orgResponse.json();
+      const orgs = Array.isArray(orgPayload) ? orgPayload
+        : Array.isArray(orgPayload?.organizations) ? orgPayload.organizations : [];
+      const chatOrgs = orgs.filter(org =>
+        org && Array.isArray(org.capabilities) && org.capabilities.includes('chat'));
+      const org = chatOrgs[0] || orgs[0];
+      const orgId = org && (org.uuid || org.organization_uuid || org.id);
+      if (!orgId) throw new Error('organization-not-found');
+
+      const tier = String(org.rate_limit_tier || '').toLowerCase();
+      const capabilities = Array.isArray(org.capabilities) ? org.capabilities : [];
+      if (capabilities.includes('claude_pro') || tier.includes('pro')) officialUsagePlan = 'Pro';
+      else if (capabilities.includes('claude_max') || tier.includes('max')) officialUsagePlan = 'Max';
+      else if (tier.includes('team')) officialUsagePlan = 'Team';
+      else if (tier.includes('enterprise') || org.raven_type) officialUsagePlan = 'Team';
+      else if (tier.includes('free') || tier === 'default' || tier === 'default_claude_ai') officialUsagePlan = 'Free';
+      else officialUsagePlan = 'unknown';
+
+      const usageResponse = await previousFetch.call(
+        window,
+        '/api/organizations/' + encodeURIComponent(String(orgId)) + '/usage',
+        options
+      );
+      if (!usageResponse.ok) throw new Error('usage-http');
+      const usage = await usageResponse.json();
+      const limits = Array.isArray(usage?.limits) ? usage.limits : [];
+      const sessionScoped = limits.find(item => item?.kind === 'session');
+      const weeklyScoped = limits.find(item => item?.kind === 'weekly_all');
+      const session = apiWindow(sessionScoped) || apiWindow(usage?.five_hour);
+      const weekly = apiWindow(weeklyScoped) || apiWindow(usage?.seven_day);
+
+      if (!session && !weekly) {
+        notify('official-empty', { plan: officialUsagePlan, source: 'usage-api' });
+        return officialUsagePlan;
+      }
+      post({ session, weekly }, String(orgId), null, false, 'usage-api');
+      return officialUsagePlan;
+    } catch {
+      notify('official-api-error');
+      return 'unknown';
+    }
   }
 
   function postMiss(orgId) {
@@ -1685,4 +1776,20 @@
     }
     return (hash >>> 0).toString(16).padStart(8, '0');
   }
+
+  // Try the official usage endpoint once at startup. Paid plans also get a
+  // low-frequency refresh; Free accounts receive empty buckets here and rely
+  // on the official metadata attached to each reply.
+  refreshOfficialUsageApi().then(plan => {
+    if (plan !== 'Free') {
+      setInterval(() => {
+        if (document.visibilityState === 'visible') refreshOfficialUsageApi();
+      }, 180000);
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && officialUsagePlan !== 'Free') {
+      refreshOfficialUsageApi();
+    }
+  });
 })();
