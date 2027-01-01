@@ -122,8 +122,8 @@ test("bridge handles completion SSE message_limit metadata", async () => {
   assert.ok(h.messages.some(x => x.data.type === "reply-end"));
 });
 
-test("bridge emits per-conversation reply end only after busy then ended status", async () => {
-  const frames = concat(connectFrame(timelineStatusPayload(2)), connectFrame(timelineStatusPayload(4)));
+test("StreamTimeline transport trailer is not falsely reported as reply end", async () => {
+  const frames = concat(connectFrame(timelineStatusPayload(2)), connectFrame(Uint8Array.of(2, 0, 0, 0, 0)));
   const h = setupBridge(async input => {
     if (String(input).includes("StreamTimeline")) {
       return new Response(frames, { headers: { "content-type": "application/connect+proto" } });
@@ -132,9 +132,7 @@ test("bridge emits per-conversation reply end only after busy then ended status"
   });
   await h.window.fetch("https://claude.ai/claudeai-rpc/ConversationService/StreamTimeline");
   await wait(50);
-  const starts = h.messages.filter(x => x.data.type === "reply-start");
-  const ends = h.messages.filter(x => x.data.type === "reply-end");
-  assert.equal(starts.length, 1);
-  assert.equal(ends.length, 1);
-  assert.equal(ends[0].data.payload.conversationId, "c-test");
+  assert.equal(h.messages.filter(x => x.data.type === "reply-start").length, 0);
+  assert.equal(h.messages.filter(x => x.data.type === "reply-end").length, 0);
+  assert.equal(h.messages.filter(x => x.data.type === "transport-end").length, 1);
 });
