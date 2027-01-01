@@ -28,5 +28,12 @@ jobs:
         run: |
           node --check mobile-v3/core.js
           node --check mobile-v3/monitor.js
+          node --check mobile-v3/launcher.js
       - name: Run V3 core tests
         run: node --test mobile-v3/tests/*.test.js
+      - name: Install Playwright
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install headless Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run mobile viewport browser smoke test
+        run: node mobile-v3/tests/browser-smoke.mjs
