@@ -18,7 +18,7 @@ Status unit-test dan status integrasi perangkat sengaja dipisahkan. Ada di kode 
 | Threshold Medium/Danger/Critical | Default 50/80/90, dapat diubah | Dibuat |
 | Notifikasi | Browser notification opt-in | Dibuat |
 | Auto Prompt saat Danger | Satu kali, nonaktif default, composer harus kosong | Dibuat; selector perlu uji perangkat |
-| Auto Stop | Mencegah prompt otomatis monitor saat threshold tercapai | Parsial: tidak dapat membatalkan generation server yang sedang berjalan |
+| Auto Stop | Mencegah prompt otomatis monitor saat threshold tercapai | Dibuat; tidak membatalkan generation server yang sedang berjalan |
 | T0/T1/T2/T3 | Request, stream, official usage, completed status | Dibuat; StreamTimeline T3 hanya dari status enum terpetakan |
 | Log/copy/clear evidence | Panel Bukti | Dibuat |
 | Export JSON | Snapshot, history, estimates | Dibuat |
