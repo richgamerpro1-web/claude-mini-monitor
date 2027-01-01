@@ -15,14 +15,21 @@ Tanggal pembaruan: 1 Januari 2027
 
 ## Hasil tes yang diketahui
 
-- Normalisasi kuota: 11 tes lulus di GitHub Actions.
-- Estimator: 9 tes lulus di GitHub Actions.
-- Parser SSE/Connect/Timeline: beberapa tes awal mengungkap fixture SSE yang malformed; fixture sudah diperbaiki. Run gabungan terbaru masih perlu dipastikan.
-- History: tes awal menunjukkan seluruh pengujian history berhasil, tetapi run gabungan ikut gagal akibat tes parser.
-- Threshold: tes awal menemukan duplikasi ambang dengan persentase sama; implementasi sudah diperbaiki untuk menghapus ambang duplikat.
-- Status final seluruh suite: **MENUNGGU HASIL CI TERBARU**.
+<badge>CI PASS · 48/48</badge>
 
-Lihat [GitHub Actions](https://github.com/richgamerpro1-web/claude-mini-monitor/actions) untuk run yang paling baru. Jangan menganggap satu suite lulus sebagai bukti semua fitur dashboard lulus.
+Pada run GitHub Actions untuk commit `19c8f36`, Node.js menjalankan **48 tes: 48 lulus, 0 gagal, 0 dilewati**. Durasi tes sekitar 100 ms.
+
+- Normalisasi kuota: 11 tes.
+- Estimator draft/pesan: 9 tes.
+- Parser SSE, Connect, protobuf, quota dan status conversation: 11 tes.
+- History store: 8 tes.
+- Threshold dan Auto Stop controller: 9 tes.
+
+Dua kali hasil CI awal gagal saat tes ditambahkan: satu fixture SSE berisi JSON tidak valid, lalu tes ambang menemukan ambang persentase ganda belum dideduplikasi. Fixture dan implementasi diperbaiki, kemudian run gabungan 48/48 berhasil.
+
+Run yang lulus: https://github.com/richgamerpro1-web/claude-mini-monitor/actions/runs/53131575440
+
+**Batas bukti:** ini adalah tes unit modul V2 memakai payload contoh/fixture. Ini belum membuktikan dashboard UI tersambung, pemantauan live berfungsi di Android Chrome, atau kuota Free benar-benar dikirim pada sesi Claude pengguna.
 
 ## Belum diimplementasikan / belum terverifikasi
 
