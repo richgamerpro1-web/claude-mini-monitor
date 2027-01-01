@@ -253,12 +253,16 @@
 
   function messageRoots() {
     const selector = [
-      '[data-testid="user-message"]','[data-testid="assistant-message"]',
-      '[data-testid="human-message"]','[data-testid="ai-message"]',
-      '[data-testid="message-human"]','[data-testid="message-assistant"]',
-      '.\\!font-user-message','.font-user-message','[data-cds="UserMessage"],'
-      '[data-testid="message-human"]','[data-testid="message-assistant"]',
-      '.font-claude-response','.font-user-message','[data-cds="UserMessage"]'
+      '[data-testid="user-message"]',
+      '[data-testid="assistant-message"]',
+      '[data-testid="human-message"]',
+      '[data-testid="ai-message"]',
+      '[data-testid="message-human"]',
+      '[data-testid="message-assistant"]',
+      '.font-claude-response',
+      '.\\!font-user-message',
+      '.font-user-message',
+      '[data-cds="UserMessage"]'
     ].join(",");
     let nodes = [];
     try { nodes = Array.from(document.querySelectorAll(selector)); } catch {}
