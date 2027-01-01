@@ -21,13 +21,15 @@
   function normalizeThresholds(input) {
     if (!Array.isArray(input)) return DEFAULTS.map(x => ({ ...x }));
     const seen = new Set();
+    const seenPercent = new Set();
     const result = [];
     for (const item of input) {
       const percent = Number(item?.percent);
       if (!Number.isFinite(percent) || percent < 1 || percent > 100) continue;
       const id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : "threshold-" + percent;
-      if (seen.has(id)) continue;
+      if (seen.has(id) || seenPercent.has(Math.round(percent))) continue;
       seen.add(id);
+      seenPercent.add(Math.round(percent));
       result.push({ id, percent: Math.round(percent), label: String(item.label || id) });
     }
     return result.sort((a, b) => a.percent - b.percent);
