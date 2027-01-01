@@ -245,10 +245,159 @@
     });
   };
 
+  function createTimelineXhrSseParser() {
+    let carry = "";
+    const frames = createTimelineFrameHandler();
+    function processLine(line) {
+      if (!line.startsWith("data:")) return;
+      const encoded = line.slice(5).trim();
+      if (!encoded || encoded === "[DONE]") return;
+      const bytes = decodeBase64(encoded);
+      if (bytes) frames.push(bytes);
+      else emit("diagnostic", { code: "timeline-xhr-bad-base64" });
+    }
+    return {
+      push(text) {
+        carry += text;
+        const lines = carry.split(/\r\n|\n|\r/);
+        carry = lines.pop() || "";
+        for (const line of lines) processLine(line);
+      },
+      finish() {
+        if (carry) processLine(carry);
+        carry = "";
+        const tail = frames.finish();
+        if (tail.leftover) emit("diagnostic", { code: "timeline-xhr-incomplete-frame", leftover: tail.leftover });
+        emit("transport-end", { route: "timeline-xhr-sse", at: Date.now() });
+      }
+    };
+  }
+
+  function xhrArrayBuffer(xhr) {
+    try {
+      if (xhr.response instanceof ArrayBuffer) return new Uint8Array(xhr.response);
+      if (ArrayBuffer.isView(xhr.response)) return new Uint8Array(xhr.response.buffer, xhr.response.byteOffset, xhr.response.byteLength);
+    } catch {}
+    return null;
+  }
+
+  function installXhrHook() {
+    const XHR = window.XMLHttpRequest;
+    const proto = XHR?.prototype;
+    if (!proto || proto.__cmuV2Hooked) return false;
+    const originalOpen = proto.open;
+    const originalSend = proto.send;
+    if (typeof originalOpen !== "function" || typeof originalSend !== "function") return false;
+
+    proto.open = function (method, url) {
+      this.__cmuV2Meta = { method: String(method || "GET").toUpperCase(), kind: classify(url), state: null };
+      return originalOpen.apply(this, arguments);
+    };
+    proto.send = function () {
+      const meta = this.__cmuV2Meta;
+      if (!meta?.kind) return originalSend.apply(this, arguments);
+      if (meta.kind.type === "action" && meta.method === "POST") {
+        emit("request-start", { route: "action", at: Date.now(), id: ++requestCount, via: "xhr" });
+        return originalSend.apply(this, arguments);
+      }
+
+      const kind = meta.kind;
+      const state = meta.state = {
+        textLength: 0,
+        completionParser: kind.type === "completion"
+          ? api.stream.createSseParser(raw => receiveLimit(raw, "message_limit-sse-xhr")) : null,
+        timelineParser: kind.type === "timeline" ? createTimelineXhrSseParser() : null,
+        handled: false
+      };
+
+      const process = final => {
+        if (state.handled) return;
+        let contentType = "";
+        try { contentType = this.getResponseHeader("content-type") || ""; } catch {}
+        emit("request-seen", { route: kind.type + "-xhr", status: this.status, contentType, at: Date.now() });
+
+        if (kind.type === "completion") {
+          if (contentType.includes("text/event-stream")) {
+            let text = "";
+            try { text = this.responseText || ""; } catch {}
+            if (text.length > 32 * 1024 * 1024) {
+              state.handled = true;
+              emit("diagnostic", { code: "completion-xhr-size-cap" });
+              return;
+            }
+            if (text.length > state.textLength) {
+              state.completionParser.push(text.slice(state.textLength));
+              state.textLength = text.length;
+              emit("stream-activity", { route: "completion-xhr", at: Date.now(), bytes: text.length });
+            }
+            if (final) {
+              state.completionParser.finish();
+              state.handled = true;
+              emit("reply-end", { at: Date.now(), source: "completion-xhr-end" });
+            }
+          } else if (final && contentType.includes("application/json")) {
+            try {
+              const raw = this.responseType === "json" ? this.response : JSON.parse(this.responseText || "null");
+              receiveLimit(raw, "limit-refusal-xhr");
+            } catch {}
+            state.handled = true;
+          }
+          return;
+        }
+
+        if (contentType.includes("text/event-stream")) {
+          let text = "";
+          try { text = this.responseText || ""; } catch {}
+          if (text.length > 32 * 1024 * 1024) {
+            state.handled = true;
+            emit("diagnostic", { code: "timeline-xhr-size-cap" });
+            return;
+          }
+          if (text.length > state.textLength) {
+            state.timelineParser.push(text.slice(state.textLength));
+            state.textLength = text.length;
+            emit("stream-activity", { route: "timeline-xhr-sse", at: Date.now(), bytes: text.length });
+          }
+          if (final) {
+            state.timelineParser.finish();
+            state.handled = true;
+          }
+        } else if (final && contentType.includes("application/connect+proto")) {
+          const bytes = xhrArrayBuffer(this);
+          if (!bytes) {
+            emit("diagnostic", { code: "timeline-xhr-binary-unavailable" });
+          } else if (bytes.byteLength > 32 * 1024 * 1024) {
+            emit("diagnostic", { code: "timeline-xhr-size-cap" });
+          } else {
+            const frames = createTimelineFrameHandler();
+            frames.push(bytes);
+            const tail = frames.finish();
+            if (tail.leftover) emit("diagnostic", { code: "timeline-xhr-incomplete-frame", leftover: tail.leftover });
+            emit("transport-end", { route: "timeline-xhr-connect", at: Date.now() });
+            emit("stream-activity", { route: "timeline-xhr-connect", at: Date.now(), bytes: bytes.byteLength });
+          }
+          state.handled = true;
+        } else if (final) {
+          state.handled = true;
+          emit("diagnostic", { code: "xhr-format-unknown", route: kind.type, contentType });
+        }
+      };
+
+      this.addEventListener("progress", () => process(false));
+      this.addEventListener("loadend", () => process(true));
+      return originalSend.apply(this, arguments);
+    };
+    Object.defineProperty(proto, "__cmuV2Hooked", { value: true, configurable: false });
+    return true;
+  }
+
+  const xhrHook = installXhrHook();
+
   emit("bridge-ready", {
     mode: "bookmarklet-late",
     installedAt: window.__cmuV2Bridge.installedAt,
-    fetchHook: window.fetch !== previousFetch
+    fetchHook: window.fetch !== previousFetch,
+    xhrHook
   });
 
   // The REST endpoint can be a source on paid plans. Free accounts commonly
