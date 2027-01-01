@@ -4,7 +4,7 @@
   "private": true,
   "description": "Local Claude usage monitor with official quota parsing and clearly separated estimates.",
   "scripts": {
-    "test": "node --test tests/v2/*.test.js"
+    "test": "node --check src/v2/bridge.js && node --check src/v2/dashboard.js && node --check src/v2/loader.js && node --test tests/v2/*.test.js"
   },
   "engines": {
     "node": ">=20"
