@@ -61,6 +61,17 @@ Kode sekarang memasukkan prompt ke editor dan menekan tombol Kirim setelah amban
 
 Jangan pernah mengatakan monitor menghentikan proses yang sedang berjalan jika ia hanya mencegah prompt berikutnya.
 
+## Implementasi V2 yang mulai dibuat
+
+Modul baru sudah diletakkan di `src/v2/` agar tidak mengubah bundle lama:
+- `usage-normalizer.js`: data resmi REST dan message_limit.
+- `stream-parser.js`: SSE, Connect framing, protobuf quota dan conversation status.
+- `estimator.js`: draft sementara dan estimasi pesan terkirim/respons.
+- `history-store.js`: riwayat lokal agregat.
+- `thresholds.js`: ambang 50/80/90 dan Auto Stop untuk antrean monitor saja.
+
+Tes otomatis ada di `tests/v2/` dan dijalankan oleh GitHub Actions. Modul ini belum disambungkan ke UI, bridge, atau bookmarklet lama. Jangan gunakan sebagai build harian sampai integrasi dan regresi selesai.
+
 ## Referensi open-source yang diperiksa
 
 1. `kr7shnasomani/claude-token-counter`
