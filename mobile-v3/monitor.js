@@ -76,7 +76,7 @@ panel.innerHTML=
 '<div class="m3-head"><div class="m3-title">Claude Mini Monitor · Mobile V3</div>'+
 '<div class="m3-controls"><button data-action="smaller" title="Perkecil">−</button><button data-action="larger" title="Perbesar">+</button><button data-action="compact" title="Ringkas">↔</button><button data-action="maximize" title="Maksimalkan">□</button><button data-action="minimize" title="Minimalkan">⌄</button><button data-action="close" title="Sembunyikan">×</button></div></div>'+
 '<div class="m3-body"><div class="m3-status" data-slot="status">Memulai pembacaan kuota…</div>'+
-'<nav class="m3-tabs"><button data-view="summary" aria-selected="true">Utama</button><button data-view="history" aria-selected="false">Riwayat</button><button data-view="settings" aria-selected="false">Pengaturan</button><button data-view="evidence" aria-selected="false">Bukti</button></nav>'+
+'<nav class="m3-tabs"><button data-view="summary" aria-selected="true">Utama</button><button data-view="chart" aria-selected="false">Grafik</button><button data-view="history" aria-selected="false">Riwayat</button><button data-view="settings" aria-selected="false">Pengaturan</button><button data-view="evidence" aria-selected="false">Bukti</button></nav>'+
 '<main data-slot="view"></main></div>';
 document.body.appendChild(panel);
 const fab=document.createElement("button");
@@ -124,6 +124,15 @@ function renderHistory(){
  target.innerHTML='<section class="m3-card"><strong>Riwayat kuota server</strong><div class="m3-sub">Snapshot resmi yang pernah diterima</div>'+(html||'<div class="m3-empty">Belum ada snapshot.</div>')+'</section>'+
  '<section class="m3-card"><strong>Estimasi 7 hari</strong><div class="m3-sub">'+e.estimatedTokens.toLocaleString("id-ID")+' token kira-kira · '+e.messages+' pesan</div><div class="m3-actions"><button data-action="export">Ekspor JSON</button><button data-action="clear-history">Hapus riwayat</button></div></section>';
 }
+function renderChart(){
+ const target=panel.querySelector('[data-slot="view"]');if(!target)return;
+ const rows=state.history.slice(-14),max=Math.max(1,...rows.flatMap(x=>[x.fiveHour||0,x.weekly||0]));
+ const chartLine=(label,key)=>'<section class="m3-card"><strong>'+label+'</strong>'+(
+  rows.length?rows.map(x=>{const v=x[key];return '<div class="m3-row"><span>'+esc(new Date(x.at).toLocaleTimeString())+'</span><span style="width:68%;text-align:right"><strong>'+percent(v)+'</strong><div class="m3-track"><div class="m3-fill '+(Number.isFinite(v)?barClass(v):'')+'" style="width:'+(Number.isFinite(v)?Math.max(0,Math.min(100,v)) : 0)+'%"></div></div></span></div>';}).join(""):'<div class="m3-empty">Belum ada data resmi untuk grafik.</div>')+'</section>';
+ const estimate=C.estimateWindow(state.estimates,7*DAY,Date.now());
+ target.innerHTML=chartLine("Kuota resmi · 5 jam","fiveHour")+chartLine("Kuota resmi · 7 hari","weekly")+
+ '<section class="m3-card"><strong>Estimasi teks · 7 hari</strong><div class="m3-number">'+estimate.estimatedTokens.toLocaleString("id-ID")+'</div><div class="m3-sub">'+estimate.messages+' pesan · karakter dibagi 4 · bukan angka resmi.</div></section>';
+}
 function renderSettings(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
  const fields=settings.thresholds.map(x=>'<div class="m3-setting"><label>'+esc(x.label)+' (%)</label><input type="number" min="1" max="100" data-threshold="'+esc(x.id)+'" value="'+Number(x.percent||50)+'"></div>').join("");
@@ -144,7 +153,7 @@ function renderEvidence(){
  '<section class="m3-card"><strong>Log teknis</strong><div class="m3-log">'+esc(logs||"Belum ada log.")+'</div><div class="m3-actions"><button data-action="copy-log">Salin log</button><button data-action="clear-log">Hapus log</button></div></section>';
 }
 function render(){
- if(view==="summary")renderSummary();else if(view==="history")renderHistory();else if(view==="settings")renderSettings();else renderEvidence();
+ if(view==="summary")renderSummary();else if(view==="chart")renderChart();else if(view==="history")renderHistory();else if(view==="settings")renderSettings();else renderEvidence();
  panel.dataset.minimized=String(minimized);panel.dataset.compact=String(compact);
 }
 function changeView(next){view=next;panel.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.view===view)));render();}
