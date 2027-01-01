@@ -40,7 +40,7 @@
         script.remove();
         attempt();
       }, 12000);
-      script.src = bases[index++] + path + "?v=3.0.0-20270101";
+      script.src = bases[index++] + path + "?v=20270101-mobile-v3-r2";
       script.onload = () => { clearTimeout(timer); script.remove(); resolve(); };
       script.onerror = () => { clearTimeout(timer); script.remove(); attempt(); };
       (document.head || document.documentElement).appendChild(script);
