@@ -1,15 +1,24 @@
-/* V2 ordered loader. The V2 build is separate from the legacy bookmarklet. */
+/* V2 ordered loader with on-screen diagnostics. Legacy bookmarklet remains separate. */
 (() => {
   "use strict";
+  const status = (message, state = "info") => {
+    const node = document.getElementById("cmu-v2-launch-status");
+    if (!node) return;
+    node.textContent = "Claude Mini Monitor: " + message;
+    node.dataset.state = state;
+  };
   if (location.hostname !== "claude.ai") {
+    status("buka claude.ai terlebih dahulu.", "error");
     alert("Buka claude.ai terlebih dahulu.");
     return;
   }
-  if (window.__cmuV2LoaderStarted) {
-    window.__cmuV2Dashboard?.reopen?.();
+  if (window.__cmuV2LoaderStarted && window.__cmuV2Dashboard?.panel?.isConnected) {
+    window.__cmuV2Dashboard.reopen?.();
+    status("dashboard sudah aktif.", "ok");
     return;
   }
   window.__cmuV2LoaderStarted = true;
+  status("loader masuk; menyiapkan modul…");
   const current = document.currentScript;
   const base = current?.src
     ? current.src.slice(0, current.src.lastIndexOf("/") + 1)
@@ -24,6 +33,7 @@
     "bridge.js"
   ];
   const load = (file) => new Promise((resolve, reject) => {
+    status("memuat " + file + "…");
     const script = document.createElement("script");
     script.src = base + file;
     script.onload = () => { script.remove(); resolve(); };
@@ -33,12 +43,14 @@
   (async () => {
     try {
       for (const file of files) await load(file);
-      if (!window.__cmuV2Dashboard?.panel) throw new Error("Dashboard V2 tidak berhasil dibuat.");
-      if (!window.__cmuV2Bridge) throw new Error("Bridge V2 tidak berhasil dipasang.");
-      console.info("[CMU V2] Panel dan bridge sudah dimuat; pembacaan kuota masih menunggu data Claude.");
+      if (!window.__cmuV2Dashboard?.panel?.isConnected) throw new Error("dashboard tidak terbentuk setelah semua modul dimuat.");
+      if (!window.__cmuV2Bridge) throw new Error("bridge tidak berhasil dipasang.");
+      status("DASHBOARD AKTIF. Menunggu stream Claude untuk data kuota resmi.", "ok");
+      console.info("[CMU V2] Dashboard and bridge installed.");
     } catch (error) {
       window.__cmuV2LoaderStarted = false;
-      alert("Claude Mini Monitor V2 gagal dimuat: " + error.message);
+      status("GAGAL: " + error.message, "error");
+      alert("Claude Mini Monitor V2 gagal: " + error.message);
     }
   })();
 })();
