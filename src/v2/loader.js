@@ -6,7 +6,7 @@
     return;
   }
   if (window.__cmuV2LoaderStarted) {
-    window.__cmuV2Dashboard?.render?.();
+    window.__cmuV2Dashboard?.reopen?.();
     return;
   }
   window.__cmuV2LoaderStarted = true;
