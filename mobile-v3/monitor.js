@@ -226,11 +226,11 @@ function timelinePayload(bytes){
  if(item.snapshot){
   const s=item.snapshot;
   const win={};
-  if(s.fiveHour)win["5h"]={utilization:s.fiveHour.percent/100,resets_at:s.fiveHour.resetAt/1000,status:s.fiveHour.status};
-  if(s.weekly)win["7d"]={utilization:s.weekly.percent/100,resets_at:s.weekly.resetAt/1000,status:s.weekly.status};
+  if(s.fiveHour)win["5h"]={utilization:s.fiveHour.percent/100,resets_at:Number.isFinite(s.fiveHour.resetAt)?s.fiveHour.resetAt/1000:undefined,status:s.fiveHour.status};
+  if(s.weekly)win["7d"]={utilization:s.weekly.percent/100,resets_at:Number.isFinite(s.weekly.resetAt)?s.weekly.resetAt/1000:undefined,status:s.weekly.status};
   onMessageLimit({windows:win},"streamtimeline");
  }
- if(item.conversationId||item.status!==null){
+ if(item.conversationId||typeof item.status==="number"){
   const id=item.conversationId||"",n=item.status;
   if([2,3,6].includes(n)){busyChats.add(id);}
   else if([1,4,5].includes(n)&&(busyChats.has(id)||busyChats.has(""))){busyChats.delete(id);busyChats.delete("");finishReply("timeline-status-"+n);}
