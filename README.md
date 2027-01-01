@@ -5,6 +5,7 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 ## Fitur
 
 - Panel mengambang: pemakaian 5 jam dan mingguan, dengan countdown reset.
+- Angka ketiga **Perkiraan** menghitung kasar teks pesan pengguna + balasan terakhir yang terlihat (sekitar 1 token per 4 karakter). Bukan angka kuota atau token resmi.
 - Panel mengambang dapat digeser dengan jari dan ukurannya dapat diperkecil/diperbesar melalui tombol − dan +.
 - Tombol □ memaksimalkan panel, tombol ▣ mengembalikan ukuran, dan tombol minus meminimalkan panel tanpa menghapusnya.
 - Mode ringkas menampilkan angka kuota 5 jam dan mingguan saja; tombol ↗ kembali ke dashboard lengkap.
