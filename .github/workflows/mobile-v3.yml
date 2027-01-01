@@ -1,0 +1,32 @@
+name: Mobile V3 tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile-v3/**"
+      - "bookmarklet-mobile-v3.txt"
+      - ".github/workflows/mobile-v3.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "mobile-v3/**"
+      - "bookmarklet-mobile-v3.txt"
+      - ".github/workflows/mobile-v3.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax check
+        run: |
+          node --check mobile-v3/core.js
+          node --check mobile-v3/monitor.js
+      - name: Run V3 core tests
+        run: node --test mobile-v3/tests/*.test.js
