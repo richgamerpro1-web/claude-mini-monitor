@@ -407,7 +407,8 @@
       minimized = !minimized; panel.dataset.minimized = String(minimized);
       safeWrite("cmu_v2_minimized", minimized);
     } else if (action === "close") {
-      panel.remove(); style.remove();
+      panel.style.display = "none";
+      window.__cmuV2Dashboard.hidden = true;
     } else if (action === "save-thresholds") saveThresholds();
     else if (action === "autostop-info") toast("Belum aktif: antrean prompt otomatis milik monitor belum tersedia.");
     else if (action === "clear-history") {
@@ -465,5 +466,18 @@
 
   $('[data-slot="status"]').textContent = "Panel V2 aktif · menunggu data stream resmi.";
   renderCurrentView();
-  window.__cmuV2Dashboard = { panel, render: renderCurrentView, estimate, history };
+  window.__cmuV2Dashboard = {
+    panel,
+    render: renderCurrentView,
+    reopen() {
+      if (panel.isConnected) {
+        panel.style.display = "";
+        this.hidden = false;
+        renderCurrentView();
+      }
+    },
+    estimate,
+    history,
+    hidden: false
+  };
 })();
