@@ -1,0 +1,42 @@
+/* V2 ordered loader. The V2 build is separate from the legacy bookmarklet. */
+(() => {
+  "use strict";
+  if (location.hostname !== "claude.ai") {
+    alert("Buka claude.ai terlebih dahulu.");
+    return;
+  }
+  if (window.__cmuV2LoaderStarted) {
+    window.__cmuV2Dashboard?.render?.();
+    return;
+  }
+  window.__cmuV2LoaderStarted = true;
+  const current = document.currentScript;
+  const base = current?.src
+    ? current.src.slice(0, current.src.lastIndexOf("/") + 1)
+    : "https://cdn.jsdelivr.net/gh/richgamerpro1-web/claude-mini-monitor@main/src/v2/";
+  const files = [
+    "usage-normalizer.js",
+    "stream-parser.js",
+    "estimator.js",
+    "history-store.js",
+    "thresholds.js",
+    "bridge.js",
+    "dashboard.js"
+  ];
+  const load = (file) => new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = base + file;
+    script.onload = () => { script.remove(); resolve(); };
+    script.onerror = () => { script.remove(); reject(new Error("Gagal memuat " + file)); };
+    (document.head || document.documentElement).appendChild(script);
+  });
+  (async () => {
+    try {
+      for (const file of files) await load(file);
+      console.info("[CMU V2] Modul V2 berhasil dimuat.");
+    } catch (error) {
+      window.__cmuV2LoaderStarted = false;
+      alert("Claude Mini Monitor V2 gagal dimuat: " + error.message);
+    }
+  })();
+})();
