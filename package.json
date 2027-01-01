@@ -1,0 +1,12 @@
+{
+  "name": "claude-mini-monitor",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Local Claude usage monitor with official quota parsing and clearly separated estimates.",
+  "scripts": {
+    "test": "node --test tests/v2/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
