@@ -5,15 +5,16 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 ## Fitur
 
 - Panel mengambang: pemakaian 5 jam dan mingguan, dengan countdown reset.
+- Jika data kuota resmi kosong, angka **5 jam** dan **Mingguan (7 hari)** menampilkan estimasi token dari teks pesan baru yang teramati selama monitor aktif; bukan persentase atau kuota resmi. Riwayat pesan yang sudah ada saat monitor mulai atau saat chat lain dibuka tidak otomatis dihitung sebagai penggunaan baru.
 - Angka ketiga **Perkiraan** menghitung kasar teks pesan pengguna + balasan terakhir yang terlihat (sekitar 1 token per 4 karakter). Bukan angka kuota atau token resmi.
 - Panel mengambang dapat digeser dengan jari dan ukurannya dapat diperkecil/diperbesar melalui tombol − dan +.
 - Tombol □ memaksimalkan panel, tombol ▣ mengembalikan ukuran, dan tombol minus meminimalkan panel tanpa menghapusnya.
-- Mode ringkas menampilkan angka kuota 5 jam dan mingguan saja; tombol ↗ kembali ke dashboard lengkap.
+- Mode ringkas menampilkan tiga angka 5 jam, mingguan, dan perkiraan; tombol ↗ kembali ke dashboard lengkap.
 - Posisi, ukuran, mode ringkas, dan status minimize disimpan di browser.
 - Pengaturan yang sedang terbuka, ambang Medium/Danger, prompt Danger, cache kuota, dan status peringatan disimpan secara lokal.
 - Saat halaman kembali dari back-forward cache, panel dirender ulang.
 - Peringatan Medium dan Danger dapat diatur dari panel (default 50% dan 80%).
-- Toast/notifikasi tampil di panel saat ambang tercapai, sekali per periode reset untuk setiap metrik.
+- Toast/notifikasi ambang Medium/Danger hanya memakai persentase kuota resmi yang terbaca; estimasi token tidak memicu ambang persentase.
 - Auto Prompt opsional: saat Danger tercapai, pengaturan Auto Prompt dimatikan lebih dulu, kemudian satu prompt yang disimpan dikirim otomatis.
 - Pengiriman otomatis tidak menimpa draft yang sedang ada di kolom chat.
 - **Bukti Mode** mencatat T0 (permintaan), T1 (aktivitas stream pertama), T2 (metadata kuota resmi diterima), dan T3 (akhir normal completion stream jika dapat diamati).
@@ -71,3 +72,11 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 ## Sumber teknis
 
 Bundle bookmarklet ada di `src/monitor.js`; pembaca stream ada di `src/stream-reader.js` dan diadaptasi dari proyek open-source [Claude Monitor](https://github.com/claude-monitor/claude-monitor-browser-extension). Pola pengiriman prompt pada halaman Claude dipelajari dari [Claude Auto-Continue](https://github.com/aditya-rai-1/Claude-Auto-Continue). Proyek ini independen dan tidak berafiliasi dengan Anthropic.
+
+
+## Cara kerja estimasi 5 jam dan mingguan
+
+- Monitor mengamati teks pesan baru yang muncul atau bertambah pada percakapan aktif, menyimpan waktu serta jumlah karakter secara lokal, lalu memperkirakan token dengan patokan kasar 1 token per 4 karakter.
+- Angka 5 jam menjumlahkan aktivitas yang teramati pada 5 jam terakhir; mingguan menjumlahkan aktivitas yang teramati pada 7 hari terakhir.
+- Pesan lama yang sudah tampil ketika monitor mulai, atau ketika pengguna berpindah ke percakapan lain, dijadikan patokan awal dan tidak dianggap sebagai penggunaan baru.
+- Angka ini hanya perkiraan teks yang terlihat di tab tersebut. Teks tersembunyi, konteks sistem, file, gambar, proses tool, dan aktivitas di tab/perangkat lain tidak terhitung. Estimasi bukan ukuran resmi kuota Claude.
