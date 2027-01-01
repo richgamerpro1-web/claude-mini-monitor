@@ -36,6 +36,7 @@
   let mode = "Memuat monitor";
   let lastEstimateSignature = "";
   let currentRoute = location.pathname;
+  let routeChangedAt = 0;
   let baseline = document.querySelectorAll('[data-testid="user-message"],[data-testid="assistant-message"],[data-testid="human-message"],[data-testid="ai-message"],[data-testid="message-human"],[data-testid="message-assistant"],.font-claude-response,.\\!font-user-message,.font-user-message,[data-cds="UserMessage"]').length > 0;
   let maxRowIndex = -1;
   let maxDomIndex = -1;
@@ -290,13 +291,15 @@
     const route = location.pathname;
     if (route !== currentRoute) {
       currentRoute = route;
-      baseline = messageRoots().length > 0;
+      baseline = true;
+      routeChangedAt = Date.now();
       maxRowIndex = -1;
       maxDomIndex = -1;
       trackedNodes.clear();
       addLog("Navigasi chat", "membangun baseline percakapan baru");
     }
     const nodes = messageRoots();
+    if (baseline && routeChangedAt && Date.now() - routeChangedAt < 1500) return;
     nodes.forEach((node, index) => {
       const role = roleOf(node);
       const content = textOf(node);
@@ -326,7 +329,7 @@
       if (Number.isFinite(rowIndex)) maxRowIndex = Math.max(maxRowIndex, rowIndex);
       maxDomIndex = Math.max(maxDomIndex, index);
     });
-    if (baseline && nodes.length) baseline = false;
+    if (baseline && (nodes.length || (routeChangedAt && Date.now() - routeChangedAt >= 1500))) { baseline = false; routeChangedAt = 0; }
   }
   function editorNode() {
     const selectors = [
