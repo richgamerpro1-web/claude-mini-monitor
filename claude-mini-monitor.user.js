@@ -11,7 +11,6 @@
 // @downloadURL  https://raw.githubusercontent.com/richgamerpro1-web/claude-mini-monitor/main/claude-mini-monitor.user.js
 // @updateURL    https://raw.githubusercontent.com/richgamerpro1-web/claude-mini-monitor/main/claude-mini-monitor.user.js
 // ==/UserScript==
-
 (() => {
   const init = () => {
       const ID = "cmu-monitor-panel";
@@ -1473,7 +1472,10 @@
     let bytes = 0;
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) return;
+      if (done) {
+        endEvidence('timeline','stream-ended');
+        return;
+      }
       bytes += value.byteLength;
       if (bytes > MAX_BYTES) { reader.cancel().catch(() => {}); return; }
       queue.push(value);
@@ -1518,7 +1520,10 @@
     let bytes = 0;
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) return;
+      if (done) {
+        endEvidence('timeline','stream-ended');
+        return;
+      }
       bytes += value.byteLength;
       if (bytes > MAX_BYTES) { reader.cancel().catch(() => {}); return; }
       let start = 0;
