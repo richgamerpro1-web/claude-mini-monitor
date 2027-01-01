@@ -90,7 +90,10 @@
       const old = prior[key];
       if (old && Number.isFinite(old.resetAt) && old.resetAt > currentTime &&
           Number.isFinite(fresh.resetAt) && fresh.resetAt < old.resetAt) continue;
-      merged[key] = fresh;
+      merged[key] = !Number.isFinite(fresh.resetAt) && old &&
+        Number.isFinite(old.resetAt) && old.resetAt > currentTime
+        ? { ...fresh, resetAt: old.resetAt }
+        : fresh;
     }
     merged.source = incoming.source || prior.source || "unknown";
     merged.receivedAt = incoming.receivedAt || currentTime;
