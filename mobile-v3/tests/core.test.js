@@ -147,6 +147,32 @@ test("merge keeps previously known weekly window when a new message only has 5h"
   assert.equal(merged.weekly.percent, 25);
 });
 
+test("partial update retains prior window when its reset timestamp is unknown", () => {
+  const now = Date.now();
+  const previous = {
+    fiveHour: { percent: 21, resetAt: null, status: "within_limit" },
+    weekly: { percent: 34, resetAt: now + 86400000, status: "within_limit" },
+    receivedAt: now - 1000,
+    official: true
+  };
+  const incoming = {
+    fiveHour: null,
+    weekly: { percent: 35, resetAt: now + 86400000, status: "within_limit" },
+    receivedAt: now,
+    official: true
+  };
+  const merged = C.mergeSnapshots(previous, incoming, now);
+  assert.equal(merged.fiveHour.percent, 21);
+  assert.equal(merged.weekly.percent, 35);
+});
+
+test("new quota replaces old quota when both lack reset timestamp", () => {
+  const now = Date.now();
+  const previous = { fiveHour: { percent: 12, resetAt: null }, weekly: null, official: true };
+  const incoming = { fiveHour: { percent: 22, resetAt: null }, weekly: null, receivedAt: now, official: true };
+  assert.equal(C.mergeSnapshots(previous, incoming, now).fiveHour.percent, 22);
+});
+
 test("merge refuses an older reset window overwriting a current one", () => {
   const now = Date.now();
   const previous = { fiveHour: { percent: 25, resetAt: now + 3000000 }, weekly: null, official: true };
@@ -218,6 +244,19 @@ test("threshold alerts fire once per reset window and threshold", () => {
   const snapshot = {
     fiveHour: { percent: 82, resetAt: now + 3600000 },
     weekly: { percent: 20, resetAt: now + 86400000 }
+  };
+  const first = C.thresholdAlerts(snapshot, C.thresholdDefaults(), [], now);
+  assert.deepEqual(first.alerts.map(x => x.threshold), ["medium", "danger"]);
+  const second = C.thresholdAlerts(snapshot, C.thresholdDefaults(), first.fired, now);
+  assert.equal(second.alerts.length, 0);
+});
+
+test("threshold notifications can use snapshot timestamps when reset is unavailable", () => {
+  const now = Date.now();
+  const snapshot = {
+    fiveHour: { percent: 82, resetAt: null },
+    weekly: null,
+    receivedAt: now
   };
   const first = C.thresholdAlerts(snapshot, C.thresholdDefaults(), [], now);
   assert.deepEqual(first.alerts.map(x => x.threshold), ["medium", "danger"]);
