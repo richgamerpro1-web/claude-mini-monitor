@@ -7,7 +7,7 @@
   style.id = styleId;
   style.textContent = '#cmu-monitor-panel{position:fixed;z-index:2147483647;right:12px;bottom:18px;width:min(320px,calc(100vw - 24px));max-height:82vh;overflow:auto;background:#17191f;color:#f5f5f5;border:1px solid #454955;border-radius:13px;box-shadow:0 8px 30px #0008;font:13px/1.4 Arial,sans-serif;padding:12px;box-sizing:border-box}#cmu-monitor-panel *{box-sizing:border-box}#cmu-monitor-panel .top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:14px}#cmu-monitor-panel button{background:#303541;color:#fff;border:0;border-radius:7px;padding:6px 9px;font-size:12px}#cmu-monitor-panel input,#cmu-monitor-panel textarea{width:100%;background:#222630;color:#fff;border:1px solid #4b5261;border-radius:7px;padding:7px;font:12px Arial,sans-serif}#cmu-monitor-panel textarea{min-height:72px;resize:vertical}#cmu-monitor-panel label{display:block;color:#d9dde6;font-size:11px;margin:8px 0 4px}#cmu-monitor-panel .metric{margin-top:12px}#cmu-monitor-panel .line{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}#cmu-monitor-panel .pct{font-weight:700;font-variant-numeric:tabular-nums}#cmu-monitor-panel .track{height:7px;background:#343945;border-radius:9px;overflow:hidden}#cmu-monitor-panel .fill{height:100%;width:0;background:#66c58a;border-radius:9px;transition:width .2s}#cmu-monitor-panel .sub{color:#aeb4c0;font-size:11px;margin-top:5px}#cmu-monitor-panel .foot{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:12px;color:#aeb4c0;font-size:10px}#cmu-monitor-panel .settings{border-top:1px solid #3b414e;margin-top:10px;padding-top:9px}#cmu-monitor-panel .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#cmu-monitor-panel .check{display:flex;align-items:center;gap:7px;margin:9px 0}#cmu-monitor-panel .check input{width:auto}#cmu-monitor-panel .hint{font-size:10px;color:#aeb4c0;line-height:1.45;margin-top:7px}#cmu-monitor-panel .toast{display:none;margin-top:10px;padding:8px;border-radius:8px;background:#303541;color:#fff;font-size:11px;overflow-wrap:anywhere}#cmu-monitor-panel .toast.medium{border-left:3px solid #e9b95b}#cmu-monitor-panel .toast.danger{border-left:3px solid #ff6868}#cmu-monitor-panel .toast.ok{border-left:3px solid #66c58a}#cmu-monitor-panel .settings[hidden]{display:none!important}#cmu-monitor-panel .top{touch-action:none;cursor:move;user-select:none;-webkit-user-select:none}#cmu-monitor-panel .top button{touch-action:manipulation;cursor:pointer}#cmu-monitor-panel[data-minimized="true"]> :not(.top){display:none!important}#cmu-monitor-panel #cmu-status{overflow-wrap:anywhere}';
   style.textContent += '#cmu-monitor-panel{resize:both;min-width:190px;min-height:42px;max-width:calc(100vw - 12px);max-height:88vh}#cmu-monitor-panel .top{gap:4px}#cmu-monitor-panel .tools{display:flex;align-items:center;gap:3px}#cmu-monitor-panel .tools button{min-width:25px;padding:5px 6px;font-size:12px;line-height:1}#cmu-monitor-panel #cmu-compact{display:none;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}#cmu-monitor-panel #cmu-compact button{padding:4px 7px}#cmu-monitor-panel[data-view="compact"]{width:250px!important;min-width:230px;max-height:54px!important;height:auto!important;padding:8px 9px;resize:none;overflow:hidden}#cmu-monitor-panel[data-view="compact"] .top,#cmu-monitor-panel[data-view="compact"]>.metric,#cmu-monitor-panel[data-view="compact"]>.foot,#cmu-monitor-panel[data-view="compact"]>.settings,#cmu-monitor-panel[data-view="compact"]>.toast{display:none!important}#cmu-monitor-panel[data-view="compact"] #cmu-compact{display:flex;align-items:center;justify-content:space-between;gap:7px}#cmu-monitor-panel[data-view="compact"] #cmu-compact>span{min-width:0}#cmu-monitor-panel[data-maximized="true"]{width:92vw!important;max-height:88vh!important;height:auto!important;resize:none}#cmu-monitor-panel[data-minimized="true"]{width:auto!important;min-width:0;max-height:none!important;height:auto!important;resize:none;padding:7px 9px}#cmu-monitor-panel[data-minimized="true"]> :not(.top){display:none!important}#cmu-monitor-panel[data-minimized="true"] .top{display:flex!important}#cmu-monitor-panel[data-minimized="true"] .tools #cmu-smaller,#cmu-monitor-panel[data-minimized="true"] .tools #cmu-larger,#cmu-monitor-panel[data-minimized="true"] .tools #cmu-view-toggle,#cmu-monitor-panel[data-minimized="true"] .tools #cmu-maximize{display:none!important}#cmu-monitor-panel .top,#cmu-monitor-panel #cmu-compact{touch-action:none;user-select:none;-webkit-user-select:none}';
-  style.textContent += '#cmu-monitor-panel[data-view="compact"]>.evidence{display:none!important}#cmu-monitor-panel .evidence{border-top:1px solid #3b414e;margin-top:10px;padding-top:9px}#cmu-monitor-panel .evidence[hidden]{display:none!important}#cmu-monitor-panel .evidence-row{display:flex;justify-content:space-between;gap:8px;margin:5px 0;font-size:11px}#cmu-monitor-panel .evidence-row span{color:#aeb4c0}#cmu-monitor-panel .evidence-row b{font-variant-numeric:tabular-nums;text-align:right}#cmu-monitor-panel .evidence-verdict{margin-top:8px;padding:8px;border-radius:7px;background:#222630;font-size:11px;line-height:1.45}#cmu-monitor-panel .evidence-log{max-height:112px;overflow:auto;margin-top:7px;color:#c4cad4;font-size:10px;white-space:pre-wrap;overflow-wrap:anywhere}#cmu-monitor-panel .evidence-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}#cmu-monitor-panel .evidence-hint{color:#aeb4c0;font-size:10px;margin-top:7px;line-height:1.4}#cmu-monitor-panel .estimate .track{display:none!important}#cmu-monitor-panel .estimate .pct{color:#f2c979}';
+  style.textContent += '#cmu-monitor-panel[data-view="compact"]>.evidence{display:none!important}#cmu-monitor-panel .evidence{border-top:1px solid #3b414e;margin-top:10px;padding-top:9px}#cmu-monitor-panel .evidence[hidden]{display:none!important}#cmu-monitor-panel .evidence-row{display:flex;justify-content:space-between;gap:8px;margin:5px 0;font-size:11px}#cmu-monitor-panel .evidence-row span{color:#aeb4c0}#cmu-monitor-panel .evidence-row b{font-variant-numeric:tabular-nums;text-align:right}#cmu-monitor-panel .evidence-verdict{margin-top:8px;padding:8px;border-radius:7px;background:#222630;font-size:11px;line-height:1.45}#cmu-monitor-panel .evidence-log{max-height:112px;overflow:auto;margin-top:7px;color:#c4cad4;font-size:10px;white-space:pre-wrap;overflow-wrap:anywhere}#cmu-monitor-panel .evidence-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}#cmu-monitor-panel .evidence-hint{color:#aeb4c0;font-size:10px;margin-top:7px;line-height:1.4}#cmu-monitor-panel .estimate .track{display:none!important}#cmu-monitor-panel .estimate .pct{color:#f2c979}#cmu-monitor-panel .metric[data-estimated="true"] .track{display:none!important}#cmu-monitor-panel .metric[data-estimated="true"] .pct{color:#f2c979}';
   document.documentElement.appendChild(style);
   const panel = document.createElement("section");
   panel.id = ID;
@@ -53,6 +53,10 @@
   const MAXIMIZED_KEY = "cmu_maximized_v1";
   const EVIDENCE_OPEN_KEY = "cmu_evidence_open_v1";
   const EVIDENCE_KEY = "cmu_evidence_log_v1";
+  const ESTIMATE_HISTORY_KEY = "cmu_estimate_history_v2";
+  const ESTIMATE_WINDOW_5H = 5 * 60 * 60 * 1000;
+  const ESTIMATE_WINDOW_7D = 7 * 24 * 60 * 60 * 1000;
+
   const DEFAULT_SETTINGS = { medium: 50, danger: 80, autoDangerPrompt: false, dangerPrompt: "" };
   let latest = {session:null,weekly:null};
   let cachedAt = 0;
@@ -254,62 +258,210 @@
     const d = Math.floor(s/86400),h = Math.floor(s%86400/3600),m = Math.floor(s%3600/60);
     return d ? d+"h "+h+"j" : h ? h+"j "+m+"m" : m+"m "+(s%60)+"d";
   }
+  const estimateEvents = [];
+  const estimateTrack = new Map();
+  let estimateRoute = location.pathname;
+  let estimateBaselinePending = true;
+  let estimateRouteChangedAt = 0;
+  let estimateMaxRowIndex = -1;
+  let estimateMaxDomIndex = -1;
+  try {
+    const saved = JSON.parse(localStorage.getItem(ESTIMATE_HISTORY_KEY) || "[]");
+    if (Array.isArray(saved)) {
+      const cutoff = Date.now() - ESTIMATE_WINDOW_7D;
+      for (const item of saved) {
+        if (item && typeof item.key === "string" && Number(item.at) >= cutoff && Number(item.chars) > 0) {
+          estimateEvents.push({key:item.key,at:Number(item.at),chars:Number(item.chars),role:item.role==="assistant"?"assistant":"user"});
+        }
+      }
+    }
+  } catch {}
+  function saveEstimateHistory() {
+    try { localStorage.setItem(ESTIMATE_HISTORY_KEY,JSON.stringify(estimateEvents.slice(-2500))); } catch {}
+  }
+  function messageRoots() {
+    const selector = [
+      '[data-testid="user-message"]',
+      '[data-testid="assistant-message"]',
+      '[data-testid="human-message"]',
+      '[data-testid="ai-message"]',
+      '[data-testid="message-human"]',
+      '[data-testid="message-assistant"]',
+      '.font-claude-response',
+      '.\\!font-user-message',
+      '.font-user-message',
+      '[data-cds="UserMessage"]'
+    ].join(",");
+    let nodes = [];
+    try { nodes = Array.from(document.querySelectorAll(selector)); } catch {}
+    nodes = nodes.filter(node => !nodes.some(other => other !== node && other.contains(node)));
+    return nodes;
+  }
+  function messageRole(node) {
+    return node.matches('[data-testid="assistant-message"],[data-testid="ai-message"],[data-testid="message-assistant"],.font-claude-response,.font-claude-message') ||
+      Boolean(node.closest('.font-claude-response,[data-testid="assistant-message"]')) ? "assistant" : "user";
+  }
+  function messageText(node) {
+    const content = node.matches('.standard-markdown,.progressive-markdown,.markdown,.prose')
+      ? node
+      : node.querySelector('.standard-markdown,.progressive-markdown,.markdown,.prose') || node;
+    const copy = content.cloneNode(true);
+    try {
+      copy.querySelectorAll('button,svg,[aria-hidden="true"],.sr-only,[data-testid*="message-actions"],[data-testid*="copy"]').forEach(el => el.remove());
+    } catch {}
+    return String(copy.innerText || copy.textContent || "").replace(/\\s+/g," ").trim();
+  }
+  function messageIdentity(node,role,text,conversation) {
+    const row = node.closest('[data-testid="transcript-row"][data-index]');
+    if (row) {
+      const index = row.getAttribute("data-index") || "";
+      const branch = row.getAttribute("data-rs-index") || "";
+      const value = Number.parseInt(index,10);
+      return {key:conversation+"|"+role+"|row:"+index+":"+branch,rowIndex:Number.isFinite(value)?value:null};
+    }
+    const explicit = node.getAttribute("data-message-id") || node.getAttribute("data-id") || node.id;
+    if (explicit) return {key:conversation+"|"+role+"|id:"+explicit,rowIndex:null};
+    if (!node.dataset.cmuEstimateId) {
+      node.dataset.cmuEstimateId = "m"+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+    }
+    return {key:conversation+"|"+role+"|dom:"+node.dataset.cmuEstimateId,rowIndex:null};
+  }
+  function addEstimateEvent(key,role,chars,at) {
+    if (!(chars>0)) return;
+    let item = estimateEvents.find(entry => entry.key===key);
+    if (!item) {
+      item = {key,role,chars:0,at};
+      estimateEvents.push(item);
+    }
+    item.chars += chars;
+    if (estimateEvents.length>2500) estimateEvents.splice(0,estimateEvents.length-2500);
+  }
+  function scanEstimatedUsage() {
+    const now = Date.now();
+    const route = location.pathname;
+    if (route !== estimateRoute) {
+      estimateRoute = route;
+      estimateTrack.clear();
+      estimateBaselinePending = true;
+      estimateRouteChangedAt = now;
+      estimateMaxRowIndex = -1;
+      estimateMaxDomIndex = -1;
+      return;
+    }
+    const nodes = messageRoots();
+    if (!nodes.length) return;
+    if (estimateBaselinePending) {
+      if (estimateRouteChangedAt && now-estimateRouteChangedAt<1400) return;
+      nodes.forEach((node,index) => {
+        const role = messageRole(node);
+        const text = messageText(node);
+        if (!text) return;
+        const identity = messageIdentity(node,role,text,route);
+        estimateTrack.set(identity.key,{lastChars:text.length,role});
+        if (identity.rowIndex!==null) estimateMaxRowIndex=Math.max(estimateMaxRowIndex,identity.rowIndex);
+        estimateMaxDomIndex=Math.max(estimateMaxDomIndex,index);
+      });
+      estimateBaselinePending = false;
+      return;
+    }
+    let changed = false;
+    nodes.forEach((node,index) => {
+      const role = messageRole(node);
+      const text = messageText(node);
+      if (!text) return;
+      const identity = messageIdentity(node,role,text,route);
+      let state = estimateTrack.get(identity.key);
+      if (!state) {
+        const isNew = identity.rowIndex!==null
+          ? identity.rowIndex>estimateMaxRowIndex || (identity.rowIndex===estimateMaxRowIndex && index>estimateMaxDomIndex)
+          : index>estimateMaxDomIndex;
+        state = {lastChars:text.length,role};
+        estimateTrack.set(identity.key,state);
+        if (isNew) {
+          addEstimateEvent(identity.key,role,text.length,now);
+          changed = true;
+        }
+      } else if (text.length>state.lastChars) {
+        const added = text.length-state.lastChars;
+        addEstimateEvent(identity.key,role,added,now);
+        state.lastChars=text.length;
+        changed = true;
+      }
+      if (identity.rowIndex!==null) estimateMaxRowIndex=Math.max(estimateMaxRowIndex,identity.rowIndex);
+      estimateMaxDomIndex=Math.max(estimateMaxDomIndex,index);
+    });
+    if (estimateTrack.size>3000) {
+      const removeCount=estimateTrack.size-2500;
+      let removed=0;
+      for (const key of estimateTrack.keys()) {
+        estimateTrack.delete(key);
+        if (++removed>=removeCount) break;
+      }
+    }
+    if (changed) saveEstimateHistory();
+    const cutoff = now-ESTIMATE_WINDOW_7D;
+    while (estimateEvents.length && estimateEvents[0].at<cutoff) estimateEvents.shift();
+  }
+  function estimatedTokens(windowMs) {
+    const cutoff=Date.now()-windowMs;
+    let chars=0,count=0;
+    for (const item of estimateEvents) {
+      if (item.at>=cutoff) { chars+=item.chars; count++; }
+    }
+    return {tokens:chars?Math.ceil(chars/4):0,chars,messages:count};
+  }
+  function isOfficialValueUsable(value) {
+    if (!value || !Number.isFinite(Number(value.percentage))) return false;
+    const reset=Number(value.resetTime);
+    return !(cachedOnly && Number.isFinite(reset) && reset<=Date.now());
+  }
+  function displayMetricValue(key,value) {
+    if (isOfficialValueUsable(value)) return Math.round(Number(value.percentage))+"%";
+    const windowMs=key==="session"?ESTIMATE_WINDOW_5H:ESTIMATE_WINDOW_7D;
+    return "≈ "+estimatedTokens(windowMs).tokens.toLocaleString("id-ID")+" token";
+  }
   function renderOne(key,value) {
     const el = panel.querySelector('[data-k="'+key+'"]');
     if (!el) return;
-    if (!value || !Number.isFinite(Number(value.percentage))) {
-      el.querySelector(".pct").textContent = "Belum ada data";
-      el.querySelector(".fill").style.width = "0%";
-      el.querySelector(".sub").textContent = "Menunggu respons Claude berikutnya";
+    if (!isOfficialValueUsable(value)) {
+      const result=estimatedTokens(key==="session"?ESTIMATE_WINDOW_5H:ESTIMATE_WINDOW_7D);
+      el.dataset.estimated="true";
+      el.querySelector(".pct").textContent="≈ "+result.tokens.toLocaleString("id-ID")+" token";
+      el.querySelector(".fill").style.width="0%";
+      el.querySelector(".sub").textContent=result.messages
+        ? "Estimasi teks yang teramati · "+result.messages+" aktivitas · bukan kuota resmi"
+        : "Mulai menghitung pesan baru setelah monitor aktif · bukan kuota resmi";
       return;
     }
+    delete el.dataset.estimated;
     const pct = Math.max(0,Math.min(100,Number(value.percentage)));
     const resetTime = Number(value.resetTime);
     const expired = Number.isFinite(resetTime) && resetTime <= Date.now();
-    el.querySelector(".pct").textContent = pct+"%"+(cachedOnly && expired ? " · data lama" : "");
+    el.querySelector(".pct").textContent = pct+"%";
     el.querySelector(".fill").style.width = pct+"%";
     el.querySelector(".fill").style.background = pct >= settings.danger ? "#ff6868" : pct >= settings.medium ? "#e9b95b" : "#66c58a";
     el.querySelector(".sub").textContent = cachedOnly
-      ? "Data tersimpan · "+(expired ? "periode reset sudah lewat; tunggu respons baru" : "bukan pembacaan live")
-      : (expired ? "Periode reset sudah lewat; tunggu respons baru" : "Reset dalam: "+fmt(resetTime));
+      ? "Data tersimpan · bukan pembacaan live"
+      : (expired ? "Periode reset sudah lewat" : "Reset dalam: "+fmt(resetTime));
   }
-  function lastVisibleMessageText(selectors) {
-    for (const selector of selectors) {
-      let nodes = [];
-      try { nodes = Array.from(document.querySelectorAll(selector)); } catch {}
-      if (!nodes.length) continue;
-      const node = nodes[nodes.length - 1];
-      const content = node.querySelector(".standard-markdown,.progressive-markdown,.markdown,.prose") || node;
-      return String(content.innerText || content.textContent || "").trim();
-    }
-    return "";
+  function lastVisibleMessageText(roleWanted) {
+    const nodes=messageRoots().filter(node=>messageRole(node)===roleWanted);
+    if (!nodes.length) return "";
+    return messageText(nodes[nodes.length-1]);
   }
   function renderEstimate() {
-    // Rough visible-text estimate only; it is not an official Claude usage figure.
-    const userText = lastVisibleMessageText([
-      '[data-testid="user-message"]',
-      '.font-user-message',
-      '[data-testid="message-human"]',
-      '.user-message'
-    ]);
-    const assistantText = lastVisibleMessageText([
-      '.font-claude-response',
-      '[data-testid="ai-message"]',
-      '.font-claude-message',
-      '[data-testid="message-assistant"]',
-      '.assistant-message'
-    ]);
-    const chars = (userText + " " + assistantText).trim().length;
-    const tokens = chars ? Math.ceil(chars / 4) : 0;
-    const value = chars ? "≈ " + tokens.toLocaleString("id-ID") + " token" : "≈ — token";
-    const compact = chars ? "≈" + tokens.toLocaleString("id-ID") : "—";
-    if ($("#cmu-estimate-value")) $("#cmu-estimate-value").textContent = value;
-    if ($("#cmu-estimate-sub")) {
-      $("#cmu-estimate-sub").textContent = chars
-        ? "Sekitar " + chars.toLocaleString("id-ID") + " karakter · hanya teks yang terlihat"
-        : "Menunggu teks chat yang terlihat";
-    }
-    if ($("#cmu-mini-estimate")) $("#cmu-mini-estimate").textContent = compact;
+    scanEstimatedUsage();
+    const userText=lastVisibleMessageText("user");
+    const assistantText=lastVisibleMessageText("assistant");
+    const chars=(userText+" "+assistantText).trim().length;
+    const tokens=chars?Math.ceil(chars/4):0;
+    const value=chars?"≈ "+tokens.toLocaleString("id-ID")+" token":"≈ — token";
+    const compact=chars?"≈"+tokens.toLocaleString("id-ID"):"—";
+    if ($("#cmu-estimate-value")) $("#cmu-estimate-value").textContent=value;
+    if ($("#cmu-estimate-sub")) $("#cmu-estimate-sub").textContent=chars
+      ? "Sekitar "+chars.toLocaleString("id-ID")+" karakter · teks chat terakhir yang terlihat"
+      : "Menunggu teks chat yang terlihat";
+    if ($("#cmu-mini-estimate")) $("#cmu-mini-estimate").textContent=compact;
   }
   function render() {
     renderOne("session",latest.session);
@@ -317,8 +469,8 @@
     renderEstimate();
     const miniSession = $("#cmu-mini-session");
     const miniWeekly = $("#cmu-mini-weekly");
-    if (miniSession) miniSession.textContent = latest.session && Number.isFinite(Number(latest.session.percentage)) ? Math.round(Number(latest.session.percentage))+"%" : "—";
-    if (miniWeekly) miniWeekly.textContent = latest.weekly && Number.isFinite(Number(latest.weekly.percentage)) ? Math.round(Number(latest.weekly.percentage))+"%" : "—";
+    if (miniSession) miniSession.textContent = displayMetricValue("session",latest.session);
+    if (miniWeekly) miniWeekly.textContent = displayMetricValue("weekly",latest.weekly);
     if (cachedAt) {
       const status = $("#cmu-status");
       if (status && cachedOnly && status.textContent === "Aktif · tunggu respons Claude") status.textContent = "Data tersimpan · bukan data live · "+new Date(cachedAt).toLocaleString();
