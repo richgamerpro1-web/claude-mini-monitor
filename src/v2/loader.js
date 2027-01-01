@@ -33,7 +33,9 @@
   (async () => {
     try {
       for (const file of files) await load(file);
-      console.info("[CMU V2] Modul V2 berhasil dimuat.");
+      if (!window.__cmuV2Dashboard?.panel) throw new Error("Dashboard V2 tidak berhasil dibuat.");
+      if (!window.__cmuV2Bridge) throw new Error("Bridge V2 tidak berhasil dipasang.");
+      console.info("[CMU V2] Panel dan bridge sudah dimuat; pembacaan kuota masih menunggu data Claude.");
     } catch (error) {
       window.__cmuV2LoaderStarted = false;
       alert("Claude Mini Monitor V2 gagal dimuat: " + error.message);
