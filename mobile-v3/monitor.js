@@ -328,7 +328,7 @@ function role(node){return node.matches('[data-testid="assistant-message"],[data
 function textOf(node){const n=node.querySelector('.standard-markdown,.progressive-markdown,.markdown,.prose')||node;return String(n.innerText||n.textContent||"").replace(/\s+/g," ").trim();}
 function messageKey(node,r,i,text){
  const id=node.getAttribute("data-message-id")||node.getAttribute("data-id")||node.id;if(id)return conversationId+"|"+r+"|id:"+id;
- const row=node.closest('[data-testid="transcript-row"][data-index]');if(row)return conversationId+"|"+r+"|row:"+row.dataset.index+":"+hash(text);
+ const row=node.closest('[data-testid="transcript-row"][data-index]');if(row)return conversationId+"|"+r+"|row:"+row.dataset.index;
  return conversationId+"|"+r+"|idx:"+i;
 }
 function captureMessages(seed){
