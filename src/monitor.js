@@ -603,9 +603,9 @@
  * reset time of the 5-hour and 7-day windows) and never turns any other byte
  * into text. Event-stream lines are matched on their raw bytes and only the
  * limit event's line is decoded; StreamTimeline frames are matched on the
- * bytes of the "5h"/"7d" labels and walked as numbers and lengths. Compressed
- * frames (the reply) are skipped unread; only their 5-byte header is read
- * (when the frames come as events, from the first 8 base64 characters). A
+ * bytes of the "5h"/"7d" labels and walked as numbers and lengths. Gzip
+ * frames are expanded under a strict size cap, then checked for quota fields
+ * as protobuf bytes; chat text is never decoded or stored. A
  * PerformAction request (a send, but also opening a chat) is noticed by its
  * URL alone; no request body is ever read. It stores nothing and sends nothing else: the figures go to the
  * extension's own bar script on this page (window.postMessage, same origin).
@@ -1023,9 +1023,8 @@
   // ── Unified interface: StreamTimeline (Connect + protobuf) ─────────────────
   // Connect streaming frames: 1 flag byte, a 4-byte big-endian length, then the
   // payload. Flag 0x01 is gzip, 0x02 is the end-of-stream JSON (never read).
-  // Reply content comes in gzip frames and the limits in a plain one (~120
-  // bytes), so a compressed frame is skipped without being decompressed: its
-  // header only says that a reply went by.
+  // Reply and quota events can both arrive in gzip frames. Compressed payloads
+  // are expanded with a strict size cap and checked only for protobuf quota fields.
   const FRAME_HEADER = 5;
   const MAX_FRAME = 4 * 1024 * 1024;
   const MAX_DECOMPRESSED_FRAME = 8 * 1024 * 1024;
