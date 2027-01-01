@@ -44,6 +44,21 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 - Toast di panel adalah notifikasi halaman, bukan notifikasi sistem Android.
 - Pembacaan menggunakan format internal Claude yang tidak terdokumentasi dan dapat berubah sewaktu-waktu.
 
+
+## Instalasi untuk akun Free (wajib mulai sejak halaman dimuat)
+
+Bookmarklet biasa baru berjalan setelah halaman Claude terbuka. Pada akun Free, angka kuota 5 jam dan 7 hari dibawa oleh metadata di stream balasan, sehingga bookmarklet bisa terlambat memasang pembaca stream. Untuk menangkap stream sejak awal, gunakan userscript berikut:
+
+- [Pasang Claude Mini Monitor — Early Start](https://raw.githubusercontent.com/richgamerpro1-web/claude-mini-monitor/main/claude-mini-monitor.user.js)
+- Di Android, Chrome standar tidak mendukung ekstensi/userscript. Gunakan Firefox untuk Android dan pasang [Tampermonkey](https://addons.mozilla.org/en-US/firefox/addon/tampermonkey/).
+- Di pengaturan Tampermonkey Firefox, pilih **Content Script API: UserScripts API** agar mode `document-start` benar-benar digunakan.
+- Buka tautan userscript di atas dan pilih Install.
+- Tutup tab Claude yang lama, buka tab claude.ai baru. Userscript akan berjalan otomatis sejak awal pemuatan halaman.
+
+Jangan jalankan bookmarklet bersamaan dengan userscript. Keduanya memakai ID panel yang sama. Bookmarklet lama tetap tersedia sebagai opsi untuk desktop Chrome atau akun berbayar yang mengembalikan data pada endpoint `/usage`, tetapi bukan solusi andal untuk akun Free.
+
+Angka 5 jam dan mingguan tetap berasal dari respons resmi Claude. Jika Claude tidak mengirim metadata pada balasan tertentu, monitor tetap menampilkan tanda — dan tidak membuat angka palsu. Total estimasi chat menghitung teks yang terlihat dan terpantau selama 7 hari; itu bukan token resmi Claude.
+
 ## Cara pakai di Chrome Android
 
 1. Buka claude.ai dan login seperti biasa.
