@@ -270,9 +270,12 @@
         if (!threshold || threshold.enabled === false) continue;
         const boundary = Number(threshold.percent);
         if (!Number.isFinite(boundary) || boundary < 1 || boundary > 100) continue;
-        if (window.percent < boundary) continue;
-        const windowIdentity = Number.isFinite(window.resetAt) ? window.resetAt : (snapshot.receivedAt || t);
+        const windowIdentity = Number.isFinite(window.resetAt) ? window.resetAt : "unknown-reset";
         const stamp = key + "|" + windowIdentity + "|" + threshold.id;
+        if (window.percent < boundary) {
+          sent.delete(stamp);
+          continue;
+        }
         if (sent.has(stamp)) continue;
         sent.add(stamp);
         alerts.push({ metric: key, threshold: threshold.id, label: threshold.label, percent: window.percent, boundary, stamp });
