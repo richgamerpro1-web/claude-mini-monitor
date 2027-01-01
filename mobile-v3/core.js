@@ -84,11 +84,12 @@
     for (const key of ["fiveHour", "weekly"]) {
       const fresh = incoming[key];
       if (!fresh) {
-        if (prior[key] && prior[key].resetAt <= currentTime) merged[key] = null;
+        if (prior[key] && Number.isFinite(prior[key].resetAt) && prior[key].resetAt <= currentTime) merged[key] = null;
         continue;
       }
       const old = prior[key];
-      if (old && old.resetAt > currentTime && fresh.resetAt < old.resetAt) continue;
+      if (old && Number.isFinite(old.resetAt) && old.resetAt > currentTime &&
+          Number.isFinite(fresh.resetAt) && fresh.resetAt < old.resetAt) continue;
       merged[key] = fresh;
     }
     merged.source = incoming.source || prior.source || "unknown";
@@ -261,13 +262,14 @@
     const alerts = [];
     for (const key of ["fiveHour", "weekly"]) {
       const window = snapshot && snapshot[key];
-      if (!window || window.resetAt <= t) continue;
+      if (!window || (Number.isFinite(window.resetAt) && window.resetAt <= t)) continue;
       for (const threshold of thresholds || []) {
         if (!threshold || threshold.enabled === false) continue;
         const boundary = Number(threshold.percent);
         if (!Number.isFinite(boundary) || boundary < 1 || boundary > 100) continue;
         if (window.percent < boundary) continue;
-        const stamp = key + "|" + window.resetAt + "|" + threshold.id;
+        const windowIdentity = Number.isFinite(window.resetAt) ? window.resetAt : (snapshot.receivedAt || t);
+        const stamp = key + "|" + windowIdentity + "|" + threshold.id;
         if (sent.has(stamp)) continue;
         sent.add(stamp);
         alerts.push({ metric: key, threshold: threshold.id, label: threshold.label, percent: window.percent, boundary, stamp });
