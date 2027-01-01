@@ -79,7 +79,7 @@ test("bridge installs a late fetch hook and announces its limitation", async () 
 });
 
 test("bridge emits T0 when PerformAction is sent", async () => {
-  const h = setupBridge(async () => new Response("", { status: 204 }));
+  const h = setupBridge(async () => new Response(null, { status: 204 }));
   await h.window.fetch("https://claude.ai/claudeai-rpc/ConversationService/PerformAction", { method: "POST" });
   assert.ok(h.messages.some(x => x.data.type === "request-start" && x.data.payload.route === "action"));
 });
