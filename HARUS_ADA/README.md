@@ -1,0 +1,73 @@
+# HARUS ADA — Claude Mini Monitor V2
+
+Folder ini berisi spesifikasi wajib sebelum implementasi dashboard V2.
+
+## Fitur wajib
+
+1. **Kuota asli 5 jam**
+   - Tampilkan persentase kuota dari metadata resmi Claude yang benar-benar diterima.
+   - Tampilkan waktu reset jika tersedia dari sumber resmi.
+   - Jika metadata tidak tersedia, tampilkan "Belum tersedia"; jangan membuat angka.
+
+2. **Kuota asli mingguan (7 hari)**
+   - Tampilkan persentase resmi dan waktu reset jika tersedia.
+   - Jangan mengganti data resmi dengan estimasi.
+
+3. **Estimasi token percakapan**
+   - Hitung perkiraan token dari pesan pengguna dan respons Claude yang terlihat.
+   - Tampilkan sebagai estimasi, terpisah dari kuota asli.
+   - Perbarui saat pesan baru dan respons baru muncul.
+
+4. **Pemantauan stream langsung**
+   - Deteksi permintaan, aktivitas stream, metadata kuota, dan akhir stream.
+   - Jangan mengklaim stream selesai jika akhir stream belum terdeteksi.
+
+5. **Riwayat penggunaan**
+   - Catat waktu, jenis data, nilai, dan sumbernya.
+   - Bedakan data asli dengan estimasi.
+
+6. **Grafik penggunaan**
+   - Grafik 5 jam, mingguan, dan estimasi token.
+   - Jangan menggambar nilai resmi ketika datanya belum tersedia.
+
+7. **Notifikasi kuota**
+   - Ambang batas dapat diatur, termasuk 50%, 80%, dan 90%.
+   - Beri label apakah pemicu berasal dari data resmi atau estimasi.
+
+8. **Auto Stop**
+   - Hentikan pengiriman prompt otomatis yang dikendalikan monitor saat ambang batas tercapai.
+   - Jangan mengklaim dapat menghentikan proses Claude yang sedang berjalan jika tidak ada mekanisme yang terbukti.
+   - Fitur harus nonaktif secara default dan dapat diatur pengguna.
+
+9. **Diagnostik lengkap**
+   - Tampilkan T0 permintaan, T1 aktivitas stream, T2 metadata kuota resmi, dan T3 akhir stream.
+   - Tampilkan alasan kegagalan pembacaan dan log teknis yang aman.
+
+10. **Pengaturan dashboard**
+    - Buka/tutup panel.
+    - Pilih tampilan ringkas atau lengkap.
+    - Atur notifikasi, riwayat, dan ambang batas.
+
+11. **Pemulihan fitur lama**
+    - Audit fitur dari versi lama sebelum dipindahkan.
+    - Jangan menghapus fitur lama tanpa persetujuan.
+    - Pastikan tombol dan menu benar-benar berfungsi.
+
+## Ketentuan teknis
+
+- Bookmarklet menjadi metode pemasangan utama untuk Chrome Android.
+- Bookmarklet memuat kode dari GitHub.
+- Kode harus kompatibel dengan halaman Claude dan tidak merusak UI Claude.
+- Jangan mengandalkan endpoint yang belum terbukti mendukung akun Free.
+- Jangan mengarang persentase, token, reset, atau status kuota.
+- Pisahkan modul pembaca kuota, pembaca stream, estimator, UI, riwayat, notifikasi, dan diagnostik.
+- Lakukan pemeriksaan sintaks dan pengujian setiap modul sebelum menyatakan fitur selesai.
+
+## Kriteria selesai
+
+- Panel menampilkan seluruh menu yang dirancang.
+- Pesan baru yang dikirim dapat terdeteksi untuk estimasi.
+- Data resmi 5 jam dan mingguan hanya tampil jika benar-benar diterima.
+- Diagnostik menjelaskan dengan jelas jika metadata resmi tidak tersedia.
+- Fitur lama yang disetujui tetap tersedia.
+- Tidak ada tombol yang hanya menjadi hiasan atau refresh palsu.
