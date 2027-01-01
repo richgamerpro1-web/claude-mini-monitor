@@ -87,7 +87,10 @@ Folder ini berisi spesifikasi wajib sebelum implementasi dashboard V2.
 - `src/v2/stream-parser.js`: parser SSE, Connect framing, dan bentuk event StreamTimeline protobuf.
 - `src/v2/estimator.js`: estimasi teks terlihat dan draft composer secara terpisah.
 - `src/v2/history-store.js`: penyimpanan riwayat agregat lokal, tanpa isi prompt/respons.
-- `src/v2/thresholds.js`: ambang resmi 50/80/90 dan kontrol Auto Stop untuk antrean milik monitor.
-- `tests/v2/`: tes unit untuk setiap modul.
+- `src/v2/thresholds.js`: ambang resmi 50/80/90 dan controller Auto Stop (belum terhubung ke antrean UI).
+- `src/v2/bridge.js`: hook fetch/XHR, classic completion SSE, dan StreamTimeline Connect/base64 SSE.
+- `src/v2/dashboard.js`: panel ringkasan, grafik, riwayat, pengaturan, notifikasi browser, dan diagnostik.
+- `src/v2/loader.js` + `bookmarklet-v2.txt`: pemasang eksperimen V2 yang terpisah dari bookmarklet lama.
+- `tests/v2/`: tes normalizer, parser, estimator, history, threshold, dan bridge.
 
-Modul-modul ini masih terisolasi dan **belum dipasang ke panel/loader bookmarklet lama**. Tujuannya supaya kode baru bisa diuji dahulu tanpa merusak fitur lama.
+V2 sudah memiliki UI dan bridge terpisah, tetapi belum menjadi build produksi: Auto Stop dan migrasi lengkap fitur lama masih tertunda. Bookmarklet hanya hook setelah halaman berjalan, sehingga tidak setara dengan `document_start`. Repo lama dan `bookmarklet.txt` lama tidak ditimpa.
