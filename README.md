@@ -32,6 +32,8 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 - Pada akun Free, persentase resmi dibaca dari metadata limit yang disertakan Claude dalam stream. Endpoint /usage dapat mengembalikan kolom kosong.
 - Pada completion SSE, sistem membandingkan chunk yang membawa T2 dengan jumlah chunk sampai T3. Hanya jika ada chunk lanjutan setelah chunk T2, log menyatakan metadata kuota tiba sebelum chunk terakhir; jika T2 ada di chunk terakhir, hasilnya belum terbukti.
 - Pada StreamTimeline yang tetap terhubung untuk sinkronisasi, T3 per balasan tidak selalu tersedia. Penutupan atau penggantian koneksi tidak dianggap sebagai akhir balasan.
+- StreamTimeline dapat membawa metadata kuota dalam frame biasa maupun gzip. Frame gzip dibuka dengan batas ukuran hasil dekompresi 8 MB; monitor hanya memeriksa field protobuf kuota, bukan menampilkan atau menyimpan teks percakapan.
+- Bookmarklet baru aktif setelah halaman dimuat. Jika StreamTimeline sudah dibaca Claude sebelum bookmarklet dijalankan, bookmarklet tidak dapat menyisip ke aliran yang sudah terkunci. Data dapat baru muncul setelah Claude membuka ulang stream atau memakai jalur completion yang baru.
 - T1 hanya membuktikan chunk/frame transport teramati. Bukan jumlah token, bukan ukuran pasti render/video, dan bukan bukti bahwa Claude masih menghasilkan teks yang terlihat.
 - Jika Claude tidak mengirim metadata kuota saat proses render, video, atau 3D, monitor hanya dapat menunjukkan aktivitas stream yang teramati dan menunggu data resmi. Token internal yang tidak dikirim tidak dapat dihitung.
 - Prompt otomatis yang dikirim saat Danger tetap memakai kuota Claude. Jika kuota sudah habis, Claude dapat menolak pesan tersebut.
