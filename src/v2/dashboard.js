@@ -36,7 +36,7 @@
   let mode = "Memuat monitor";
   let lastEstimateSignature = "";
   let currentRoute = location.pathname;
-  let baseline = true;
+  let baseline = document.querySelectorAll('[data-testid="user-message"],[data-testid="assistant-message"],[data-testid="human-message"],[data-testid="ai-message"]').length > 0;
   let maxRowIndex = -1;
   let maxDomIndex = -1;
   const trackedNodes = new Set();
@@ -103,7 +103,7 @@
 
   function addLog(label, detail) {
     const at = new Date().toLocaleTimeString();
-    log.unshift("[" + at + "] " + label + (detail ? " · " + detail : ""));
+    log.unshift("[" + at + "] " + escapeHtml(label) + (detail ? " · " + detail : ""));
     if (log.length > 60) log.length = 60;
     renderCurrentView();
   }
@@ -142,7 +142,7 @@
         <section class="v2-card"><div class="v2-label">Draft yang sedang diketik</div><div class="v2-number">${draft.estimatedTokens.toLocaleString("id-ID")}</div><div class="v2-sub">${draft.chars.toLocaleString("id-ID")} karakter · belum masuk riwayat</div></section>
       </div>
       <section class="v2-card"><div class="v2-label">Estimasi penggunaan 5 jam terakhir</div><strong>${total5.estimatedTokens.toLocaleString("id-ID")} token</strong><div class="v2-sub">${total5.messages} pesan terpantau · estimasi karakter ÷ 4</div></section>
-      <section class="v2-card"><div class="v2-label">Sumber kuota resmi</div><strong>${official?.source || "Belum tersedia"}</strong><div class="v2-sub">${official ? "Diterima " + new Date(official.receivedAt).toLocaleTimeString() : "Tidak mengganti kuota resmi dengan estimasi."}</div></section>`;
+      <section class="v2-card"><div class="v2-label">Sumber kuota resmi</div><strong>${escapeHtml(official?.source || "Belum tersedia")}</strong><div class="v2-sub">${official ? "Diterima " + new Date(official.receivedAt).toLocaleTimeString() : "Tidak mengganti kuota resmi dengan estimasi."}</div></section>`;
   }
   function drawBars(values) {
     if (!values.length) return '<div class="v2-empty">Belum ada sampel riwayat untuk digambar.</div>';
@@ -169,7 +169,7 @@
         const val = item.type === "official"
           ? "5j " + (item.session?.percent ?? "—") + "% · 7h " + (item.weekly?.percent ?? "—") + "%"
           : "≈ " + item.estimatedTokens + " token";
-        return '<div class="v2-row"><span><strong>' + label + '</strong><br><span class="v2-muted">' + new Date(item.at).toLocaleString() + '</span></span><strong>' + val + '</strong></div>';
+        return '<div class="v2-row"><span><strong>' + label + '</strong><br><span class="v2-muted">' + escapeHtml(new Date(item.at).toLocaleString()) + '</span></span><strong>' + escapeHtml(val) + '</strong></div>';
       }).join("") +
       '<button data-action="export-history">Ekspor riwayat JSON</button> <button data-action="clear-history">Hapus riwayat</button></section>';
   }
@@ -195,7 +195,7 @@
   }
   function renderDiagnostics() {
     const view = $('[data-slot="view"]');
-    const entries = Object.entries(evidence).map(([k,v]) => '<div class="v2-row"><span><strong>' + k + '</strong></span><span>' + (v ? new Date(v.at).toLocaleTimeString() + " · " + (v.detail || "") : "Belum ada") + '</span></div>').join("");
+    const entries = Object.entries(evidence).map(([k,v]) => '<div class="v2-row"><span><strong>' + k + '</strong></span><span>' + (v ? escapeHtml(new Date(v.at).toLocaleTimeString() + " · " + (v.detail || "")) : "Belum ada") + '</span></div>').join("");
     view.innerHTML = `
       <section class="v2-card"><strong>Bukti siklus pemantauan</strong>${entries}</section>
       <section class="v2-card"><strong>Status pemasangan</strong><div class="v2-sub">${mode}</div><div class="v2-sub">Bookmarklet dipasang setelah halaman aktif; request lama tidak dapat diputar ulang.</div></section>
@@ -296,9 +296,11 @@
       const row = node.closest('[data-testid="transcript-row"][data-index]');
       const rowIndex = row ? Number.parseInt(row.dataset.index, 10) : null;
       if (baseline && !trackedNodes.has(key)) {
-        if (content) trackedNodes.add(key);
-        if (Number.isFinite(rowIndex)) maxRowIndex = Math.max(maxRowIndex, rowIndex);
-        maxDomIndex = Math.max(maxDomIndex, index);
+        if (content) {
+          trackedNodes.add(key);
+          if (Number.isFinite(rowIndex)) maxRowIndex = Math.max(maxRowIndex, rowIndex);
+          maxDomIndex = Math.max(maxDomIndex, index);
+        }
         return;
       }
       if (!content) return;
