@@ -98,7 +98,7 @@ function barClass(n){return n>=90?"danger":n>=50?"warn":"";}
 function card(title,name,data){
  if(!data){const msg=name==="weekly"?"Claude tidak mengirim data mingguan untuk akun/sesi ini.":"Menunggu metadata resmi dari Claude.";return '<section class="m3-card"><div class="m3-label">'+title+'</div><div class="m3-number">—</div><div class="m3-sub">'+msg+'</div><div class="m3-track"><div class="m3-fill" style="width:0%"></div></div></section>';}
  const n=Math.max(0,Math.min(100,data.percent));
- return '<section class="m3-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+percent(n)+'</div><div class="m3-track"><div class="m3-fill '+barClass(n)+'" style="width:'+n+'%"></div></div><div class="m3-sub">'+(data.status==="exceeded_limit"?"Batas tercapai":"Terpakai menurut server")+'</div><div class="m3-sub" data-reset="'+name+'">'+countdown(data.resetAt-Date.now())+'</div></section>';
+ return '<section class="m3-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+percent(n)+'</div><div class="m3-track"><div class="m3-fill '+barClass(n)+'" style="width:'+n+'%"></div></div><div class="m3-sub">'+(data.status==="exceeded_limit"?"Batas tercapai":"Terpakai menurut server")+'</div><div class="m3-sub" data-reset="'+name+'">'+(Number.isFinite(data.resetAt)?countdown(data.resetAt-Date.now()):"Reset belum diberikan server")+'</div></section>';
 }
 function renderSummary(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
@@ -353,7 +353,7 @@ function inputHandler(event){
 }
 function tick(){
  if(panel.style.display==="none")return;
- for(const k of ["fiveHour","weekly"]){const n=panel.querySelector('[data-reset="'+k+'"]'),d=state.snapshot&&state.snapshot[k];if(n&&d)n.textContent=countdown(d.resetAt-Date.now());}
+ for(const k of ["fiveHour","weekly"]){const n=panel.querySelector('[data-reset="'+k+'"]'),d=state.snapshot&&state.snapshot[k];if(n&&d)n.textContent=Number.isFinite(d.resetAt)?countdown(d.resetAt-Date.now()):"Reset belum diberikan server";}
  const clean=C.cleanExpired(state.snapshot,Date.now());if(clean!==state.snapshot){state.snapshot=clean;persist();if(view==="summary")renderSummary();}
 }
 
