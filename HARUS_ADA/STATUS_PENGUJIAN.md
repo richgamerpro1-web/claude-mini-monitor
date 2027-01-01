@@ -4,65 +4,83 @@ Tanggal pembaruan: 1 Januari 2027
 
 ## Implementasi V2
 
-| Modul | File | Keterangan |
+| Modul | File | Kondisi |
 |---|---|---|
-| Normalisasi kuota resmi | `src/v2/usage-normalizer.js` | REST + message_limit, 5h/7d, reset, nilai kosong/parsial |
-| Parser stream | `src/v2/stream-parser.js` | SSE, Connect frame, protobuf StreamTimeline, status conversation |
-| Estimator | `src/v2/estimator.js` | Draft sementara dipisah dari pesan yang terkirim; estimasi karakter/4 |
-| Riwayat lokal | `src/v2/history-store.js` | Snapshot resmi terpisah dari estimasi, retensi 7 hari |
-| Ambang/Auto Stop | `src/v2/thresholds.js` | 50/80/90, hanya data resmi memicu; Auto Stop hanya antrean monitor |
-| CI | `.github/workflows/v2-tests.yml` | Menjalankan `npm test` setiap push/PR |
+| Normalisasi kuota | src/v2/usage-normalizer.js | REST dan message_limit; 5h/7d; reset; data parsial/kosong |
+| Parser stream | src/v2/stream-parser.js | SSE, Connect framing, protobuf schema-agnostic |
+| Bridge jaringan | src/v2/bridge.js | fetch + XHR; completion SSE; StreamTimeline Connect/base64 SSE |
+| Estimator | src/v2/estimator.js | Draft terpisah; teks user/assistant; rolling 5h/7d; label estimasi |
+| Riwayat | src/v2/history-store.js | Snapshot resmi/estimasi terpisah; retensi lokal |
+| Ambang | src/v2/thresholds.js | 50/80/90; hanya kuota resmi memicu notifikasi |
+| Dashboard | src/v2/dashboard.js | Summary, grafik, riwayat, pengaturan, bukti; drag/resize/maximize/minimize |
+| Loader | src/v2/loader.js | Memuat modul V2 berurutan; dashboard sebelum bridge |
+| Bookmarklet | bookmarklet-v2.txt | Eksperimental, terpisah dari bookmarklet legacy |
+| CI | .github/workflows/v2-tests.yml | Syntax checks dan tes Node setiap push/PR |
 
-## Hasil tes yang diketahui
+## Hasil pengujian otomatis
 
-<badge>CI PASS · 48/48</badge>
+PASS · 55/55
 
-Pada run GitHub Actions untuk commit `19c8f36`, Node.js menjalankan **48 tes: 48 lulus, 0 gagal, 0 dilewati**. Durasi tes sekitar 100 ms.
+Run GitHub Actions:
+https://github.com/richgamerpro1-web/claude-mini-monitor/actions/runs/53132821820
 
-- Normalisasi kuota: 11 tes.
-- Estimator draft/pesan: 9 tes.
-- Parser SSE, Connect, protobuf, quota dan status conversation: 11 tes.
-- History store: 8 tes.
-- Threshold dan Auto Stop controller: 9 tes.
+- 55 tes lulus.
+- 0 tes gagal.
+- 0 tes dilewati.
+- Node syntax check untuk bridge, dashboard, dan loader berhasil.
 
-Dua kali hasil CI awal gagal saat tes ditambahkan: satu fixture SSE berisi JSON tidak valid, lalu tes ambang menemukan ambang persentase ganda belum dideduplikasi. Fixture dan implementasi diperbaiki, kemudian run gabungan 48/48 berhasil.
+Komposisi tes:
+- Normalisasi kuota: 11.
+- Estimator: 9.
+- Parser SSE/Connect/protobuf: 11.
+- History store: 8.
+- Threshold dan Auto Stop core: 9.
+- Bridge: 7, meliputi fetch, completion SSE, timeline Connect, XHR completion, dan XHR base64 timeline.
 
-Run yang lulus: https://github.com/richgamerpro1-web/claude-mini-monitor/actions/runs/53131575440
+Makna PASS: modul lulus terhadap fixtures dan simulasi yang dibuat. Ini belum membuktikan data aktual akun Claude Free diterima dari server atau UI bekerja sempurna pada Android Chrome.
 
-**Batas bukti:** ini adalah tes unit modul V2 memakai payload contoh/fixture. Ini belum membuktikan dashboard UI tersambung, pemantauan live berfungsi di Android Chrome, atau kuota Free benar-benar dikirim pada sesi Claude pengguna.
+## Status fitur yang belum lulus integrasi nyata
 
-## Belum diimplementasikan / belum terverifikasi
-
-| Area | Status |
+| Fitur | Status saat ini |
 |---|---|
-| UI dashboard V2 yang menggabungkan semua modul | BELUM |
-| Membaca teks composer langsung pada halaman Claude | BELUM DIINTEGRASIKAN |
-| Grafik dan layar riwayat | BELUM |
-| Notifikasi browser/Android | BELUM |
-| Adapter Auto Stop pada antrean otomatis milik monitor | BELUM |
-| Integrasi event stream ke modul parser V2 | BELUM |
-| Pemasangan bridge sejak document_start | BELUM |
-| Integrasi build bookmarklet baru | BELUM |
-| Regression test semua fitur lama | BELUM |
-| Uji integrasi sesi Claude Free pengguna | WAJIB DILAKUKAN PENGGUNA |
+| Kuota resmi 5 jam di akun Claude Free | BELUM DIUJI PADA AKUN |
+| Kuota resmi 7 hari di akun Claude Free | BELUM DIUJI PADA AKUN |
+| Cocok dengan Settings > Usage Claude | BELUM DIVERIFIKASI |
+| Draft composer di DOM Claude | Implementasi ada; selector perlu tes perangkat |
+| Estimasi transcript DOM Claude | Implementasi ada; selector/branch React perlu tes perangkat |
+| Grafik/riwayat pada Android | UI ada; belum tes visual langsung |
+| Notifikasi Android Chrome | UI dan permission handler ada; belum tes langsung |
+| Auto Stop | BELUM AKTIF — antrean prompt milik monitor belum dibuat/diintegrasikan |
+| Auto Prompt legacy | BELUM DIMIGRASIKAN |
+| Semua fitur lama setara | BELUM — beberapa kontrol panel dan pengaturan lama masih perlu parity test |
+| StreamTimeline T3 per balasan | TIDAK DITENTUKAN dari EOF; hanya transport-end |
+| Mode document_start | TIDAK TERSEDIA MELALUI BOOKMARKLET |
 
-## Gate sebelum uji akun
+## Batas pemasangan bookmarklet
 
-1. Semua unit tests hijau pada satu commit terbaru.
-2. Parser kuota, SSE, Connect dan status conversation punya fixture yang teruji.
-3. Hubungkan modul V2 dengan bridge early-injection yang benar.
-4. Hubungkan estimator ke composer dan transcript DOM dengan observer yang teruji.
-5. Integrasikan history, grafik, notifikasi, dan pengaturan ke UI.
-6. Jalankan tes regresi untuk fitur panel lama.
-7. Baru buat build pemasangan khusus untuk uji akun.
-8. Cocokkan hasil 5h dan 7d dengan halaman Claude Settings > Usage pada waktu yang sama.
+Bookmarklet V2 berjalan setelah Claude selesai memuat halaman. Ia dapat menangkap request baru yang melewati hook setelah pemasangan, tetapi tidak bisa membaca ulang stream yang telah dibuat atau dikonsumsi sebelum hook aktif. Karena itu, kuota Free bisa tetap kosong jika sumber metadata tidak melewati hook yang terpasang.
+
+Untuk jaminan pemasangan sebelum skrip Claude, diperlukan mekanisme document_start. Karena versi yang diminta adalah bookmarklet, V2 diberi label best-effort/late attach dan tidak menjanjikan tangkapan penuh.
+
+## Gate sebelum dipakai sebagai monitor utama
+
+1. Tes manual pada Android Chrome setelah menjalankan bookmarklet V2.
+2. Kirim satu chat baru setelah panel V2 muncul.
+3. Buka tab Bukti; pastikan T0 dan T1 benar-benar muncul.
+4. Cocokkan T2 dan nilai 5h/7d dengan Claude Settings > Usage pada saat yang sama.
+5. Jangan menganggap T2 lulus kalau hanya usage-api kosong atau event parser tiruan.
+6. Pastikan teks draft berubah saat sedang diketik dan tidak masuk riwayat sebelum dikirim.
+7. Pastikan pesan baru dan respons hanya dihitung sekali.
+8. Uji chart, riwayat, notifikasi, hide/reopen, drag/resize/maximize pada Android.
+9. Selesaikan Auto Stop dan parity fitur lama sebelum migrasi penuh.
+10. Jangan mengganti bookmarklet.txt legacy sebelum seluruh gate di atas lulus.
 
 ## Aturan pelaporan
 
-- PASS: tes otomatis/manual benar-benar dilakukan dan hasilnya sesuai.
+- PASS: tes benar-benar dilakukan dan hasilnya sesuai.
 - FAIL: tes dilakukan dan hasilnya tidak sesuai.
-- BLOCKED: lingkungan/API/akun tidak memberi syarat yang diperlukan.
-- NOT RUN: belum pernah diuji.
-- "Panel muncul" tidak berarti pembaca kuota lulus.
-- "T0 terlihat" tidak berarti stream atau metadata kuota berhasil dibaca.
-- Unit test mock tidak membuktikan akun Claude Free mengirim metadata pada sesi nyata.
+- BLOCKED: API/browser/akun tidak menyediakan syarat.
+- NOT RUN: belum dilakukan.
+- "Panel muncul" bukan bukti kuota terbaca.
+- "T0 terlihat" bukan bukti metadata kuota didapat.
+- Estimasi token tidak pernah dipakai untuk mengarang persentase kuota.
