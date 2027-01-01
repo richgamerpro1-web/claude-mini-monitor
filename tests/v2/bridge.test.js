@@ -123,7 +123,7 @@ test("bridge handles completion SSE message_limit metadata", async () => {
 });
 
 test("StreamTimeline transport trailer is not falsely reported as reply end", async () => {
-  const frames = concat(connectFrame(timelineStatusPayload(2)), connectFrame(Uint8Array.of(2, 0, 0, 0, 0)));
+  const frames = concat(connectFrame(timelineStatusPayload(2)), connectFrame(2, new Uint8Array(0)));
   const h = setupBridge(async input => {
     if (String(input).includes("StreamTimeline")) {
       return new Response(frames, { headers: { "content-type": "application/connect+proto" } });
