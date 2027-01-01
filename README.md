@@ -71,7 +71,7 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 
 ## Sumber teknis
 
-Bundle bookmarklet ada di `src/monitor.js`; pembaca stream ada di `src/stream-reader.js` dan diadaptasi dari proyek open-source [Claude Monitor](https://github.com/claude-monitor/claude-monitor-browser-extension). Pola pengiriman prompt pada halaman Claude dipelajari dari [Claude Auto-Continue](https://github.com/aditya-rai-1/Claude-Auto-Continue). Proyek ini independen dan tidak berafiliasi dengan Anthropic.
+Bundle bookmarklet ada di `src/monitor.js`; pembaca kuota stream ada di `src/stream-reader.js`. Pembacaan kuota mengikuti format `message_limit` dan skema protobuf `StreamTimeline` yang dipelajari dari proyek open-source [Claude Monitor](https://github.com/claude-monitor/claude-monitor-browser-extension) dan [Claude Token Counter](https://github.com/kr7shnasomani/claude-token-counter). Decoder protobuf diadaptasi dari Claude Token Counter yang berlisensi MIT; hak cipta tetap milik Claude Counter contributors (2025). Pola pengiriman prompt pada halaman Claude dipelajari dari [Claude Auto-Continue](https://github.com/aditya-rai-1/Claude-Auto-Continue). Proyek ini independen dan tidak berafiliasi dengan Anthropic.
 
 
 ## Sumber kuota resmi 5 jam dan mingguan
