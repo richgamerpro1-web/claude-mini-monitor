@@ -625,7 +625,10 @@
     let bytes = 0;
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) return;
+      if (done) {
+        endEvidence('timeline','stream-ended');
+        return;
+      }
       bytes += value.byteLength;
       if (bytes > MAX_BYTES) { reader.cancel().catch(() => {}); return; }
       queue.push(value);
@@ -670,7 +673,10 @@
     let bytes = 0;
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) return;
+      if (done) {
+        endEvidence('timeline','stream-ended');
+        return;
+      }
       bytes += value.byteLength;
       if (bytes > MAX_BYTES) { reader.cancel().catch(() => {}); return; }
       let start = 0;
