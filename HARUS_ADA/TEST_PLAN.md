@@ -1,6 +1,6 @@
 # Rencana Pengujian Wajib — Claude Mini Monitor V2
 
-Status awal semua tes: **BELUM DIJALANKAN**. Tes tidak boleh diberi label lulus sebelum hasil aktual dicatat.
+Status awal tes integrasi akun/browser: **BELUM DIJALANKAN**. Tes unit V2 sudah dijalankan; statusnya tercatat di `STATUS_PENGUJIAN.md`.
 
 ## A. Tes unit pembacaan kuota
 
@@ -34,9 +34,9 @@ Status awal semua tes: **BELUM DIJALANKAN**. Tes tidak boleh diberi label lulus 
 | S09 | Dua window dalam satu payload | Dua window dibaca tanpa tertukar |
 | S10 | Event duplikat saat koneksi reconnect | Tidak menggandakan history/alert |
 | S11 | Frame pesan berasal dari conversation lain | Tidak mengakhiri balasan conversation aktif |
-| S12 | Conversation status aktif lalu idle/complete | T3 per balasan tercatat |
+| S12 | StreamTimeline mengirim payload kuota tanpa status conversation yang tervalidasi | Kuota diparse; T3 tidak dibuat dari tebakan status |
 | S13 | Koneksi persisten tidak ditutup setelah balasan | Balasan tetap dinyatakan selesai dari status, bukan menunggu EOF |
-| S14 | EOF/abort jaringan | Dicatat sebagai transport ended/aborted, bukan reply-ended jika status belum membuktikan |
+| S14 | EOF/abort StreamTimeline | Dicatat sebagai transport ended/aborted, bukan reply-ended |
 
 ## C. Tes pemasangan/hook
 
@@ -46,7 +46,7 @@ Status awal semua tes: **BELUM DIJALANKAN**. Tes tidak boleh diberi label lulus 
 | H02 | Bookmarklet aktif setelah stream dimulai | UI memberi label late attach; tidak mengklaim menangkap stream lama |
 | H03 | Claude menyimpan referensi fetch lebih awal | Hanya fallback yang benar-benar terbukti ditandai aktif |
 | H04 | Response.body dibaca Claude | Cabang stream untuk Claude tetap berfungsi tanpa kehilangan chunk |
-| H05 | XHR transport | Dikenali dan parser yang tepat dipakai |
+| H05 | XHR completion SSE dan timeline base64 SSE | Parser yang tepat dipakai tanpa menggandakan event |
 | H06 | Fetch non-Claude | Dilewati |
 | H07 | Hook gagal memasang | Diagnostik menampilkan alasan; panel tetap tampil |
 | H08 | Reload dan navigasi SPA | Tidak ada listener ganda / panel ganda |
