@@ -166,6 +166,16 @@ test("partial update retains prior window when its reset timestamp is unknown", 
   assert.equal(merged.weekly.percent, 35);
 });
 
+test("fresh percentage without reset retains a known future reset timestamp", () => {
+  const now = Date.now();
+  const priorReset = now + 3600000;
+  const previous = { fiveHour: { percent: 12, resetAt: priorReset }, weekly: null, official: true };
+  const incoming = { fiveHour: { percent: 16, resetAt: null }, weekly: null, receivedAt: now, official: true };
+  const merged = C.mergeSnapshots(previous, incoming, now);
+  assert.equal(merged.fiveHour.percent, 16);
+  assert.equal(merged.fiveHour.resetAt, priorReset);
+});
+
 test("new quota replaces old quota when both lack reset timestamp", () => {
   const now = Date.now();
   const previous = { fiveHour: { percent: 12, resetAt: null }, weekly: null, official: true };
