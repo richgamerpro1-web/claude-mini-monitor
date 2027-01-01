@@ -373,10 +373,14 @@
     }
     return null;
   }
+  let lastDraftChars = -1;
   function scanDraft() {
     const editor = editorNode();
-    estimate.setDraft(editor ? (editor.innerText || editor.textContent || "") : "");
-    if (currentView === "summary") renderSummary();
+    const draft = estimate.setDraft(editor ? (editor.innerText || editor.textContent || "") : "");
+    if (draft.chars !== lastDraftChars) {
+      lastDraftChars = draft.chars;
+      if (currentView === "summary") renderSummary();
+    }
   }
   function onEstimateChanged() {
     const totals = estimate.getTotals(7 * DAY);
@@ -511,19 +515,36 @@
   document.addEventListener("input", event => {
     if (event.target?.isContentEditable || event.target?.closest?.('[contenteditable="true"]')) scanDraft();
   }, true);
-  const observer = new MutationObserver(() => {
-    scanTranscript();
-    scanDraft();
+  // Ignore mutations produced by this panel itself. Rendering the panel must
+  // never wake the page observer, otherwise it can create a render loop.
+  let observerTimer = null;
+  const observer = new MutationObserver(records => {
+    const pageChanged = records.some(record => {
+      if (panel.contains(record.target)) return false;
+      const changed = [...record.addedNodes, ...record.removedNodes];
+      if (changed.length && changed.every(node =>
+        node === panel || (node.nodeType === 1 && panel.contains(node))
+      )) return false;
+      return true;
+    });
+    if (!pageChanged || observerTimer !== null) return;
+    observerTimer = setTimeout(() => {
+      observerTimer = null;
+      if (!panel.isConnected || document.visibilityState !== "visible") return;
+      scanTranscript();
+      scanDraft();
+    }, 350);
   });
   if (document.body) observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   scanTranscript();
   scanDraft();
+  // Poll only the SPA route. Transcript changes are handled by the filtered,
+  // throttled observer above; do not rescan the entire page every second.
   setInterval(() => {
-    if (document.visibilityState === "visible" && panel.isConnected) {
+    if (document.visibilityState === "visible" && panel.isConnected && location.pathname !== currentRoute) {
       scanTranscript();
-      scanDraft();
     }
-  }, 1000);
+  }, 2500);
 
   $('[data-slot="status"]').textContent = "Panel V2 aktif · menunggu data stream resmi.";
   renderCurrentView();
