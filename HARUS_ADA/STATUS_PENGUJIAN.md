@@ -104,10 +104,12 @@ V3 dibuat sebagai program baru di mobile-v3/, terpisah dari V2 dan legacy. Bookm
 - Status CI dan smoke test: [mobile-v3/STATUS.md](../mobile-v3/STATUS.md)
 
 Hasil otomatis terbaru:
-- 30 tes core lulus.
+- 30 tes core lulus, 0 gagal.
 - Syntax check core, monitor, dan launcher lulus.
-- Browser smoke headless Chromium viewport 390×844 lulus. Skenario menguji REST Free kosong, SSE message_limit 21%/37%, penyimpanan lintas chat, tab utama dan tombol panel.
-- Run: https://github.com/richgamerpro1-web/claude-mini-monitor/actions/runs/53137392830
+- Browser smoke headless Chromium viewport 390×844 lulus dengan menjalankan file bookmarklet GitHub yang sebenarnya beserta launcher → core → dashboard.
+- Skenario menguji REST Free kosong, SSE message_limit 21%/37%, T0/T1/T2/T3, penyimpanan lintas chat, semua tab, tombol panel, dan memastikan overlay launcher tidak menutupi kontrol.
+- Run terbaru: https://github.com/richgamerpro1-web/claude-mini-monitor/actions/runs/53137927750
+- Commit yang diuji: 32cd2776d7efc4430b70fcca64323752f64e8ff2
 
 Belum lulus / belum dijalankan pada perangkat:
 - Belum diverifikasi pada Android Chrome fisik dan akun Claude Free pengguna.
