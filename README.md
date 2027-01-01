@@ -65,7 +65,7 @@ Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasa
 
 ## Privasi dan keamanan
 
-- Tidak membaca atau mengirim cookie, token, password, atau isi balasan Claude.
+- Tidak membaca atau mengirim cookie, token, atau password. Monitor menghitung panjang teks yang terlihat untuk estimasi, tetapi tidak menyimpan atau mengirim isi percakapan.
 - Prompt otomatis hanya berasal dari teks yang kamu simpan sendiri di pengaturan lokal browser.
 - Jangan aktifkan Auto Prompt dengan prompt yang tidak kamu maksudkan untuk dikirim otomatis.
 
