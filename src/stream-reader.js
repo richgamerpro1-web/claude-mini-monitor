@@ -343,6 +343,7 @@
   function apiWindow(bucket) {
     if (!bucket || typeof bucket !== 'object') return null;
     const rawPct = bucket.utilization ?? bucket.percent;
+    if (rawPct === null || rawPct === undefined || rawPct === '') return null;
     const percentage = Number(rawPct);
     const rawReset = bucket.resets_at;
     const resetTime = typeof rawReset === 'number'
