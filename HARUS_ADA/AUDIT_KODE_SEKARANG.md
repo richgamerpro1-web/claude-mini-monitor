@@ -1,88 +1,95 @@
-# Audit Kode Saat Ini — Claude Mini Monitor
+# Audit Kode — Legacy dan Claude Mini Monitor V2
 
 Tanggal audit: 1 Januari 2027
-Ruang lingkup: branch `main`, file `src/panel.js`, `src/stream-reader.js`, `src/monitor.js`, dan `bookmarklet.txt`.
+Repo: `richgamerpro1-web/claude-mini-monitor`
 
 ## Kesimpulan
 
-**Status: BELUM SIAP DINYATAKAN BERHASIL.** Panel lama memang dapat dibuat, tetapi beberapa persyaratan di `HARUS_ADA/README.md` belum diimplementasikan atau belum terbukti lewat pengujian. Jangan memakai kata "berhasil" hanya karena panel muncul.
+**V2 sudah memiliki modul inti, bridge fetch/XHR, dashboard terpisah, dan 55 tes otomatis yang lulus. Namun V2 BELUM SIAP menjadi build produksi dan BELUM terbukti membaca kuota akun Claude Free pengguna.**
 
-## Temuan berdasarkan kode yang ada
+Folder ini harus dipakai sebagai daftar kerja, bukan klaim bahwa semua fitur selesai.
 
-| Fitur | Keadaan kode sekarang | Status |
+## A. Temuan pada versi lama
+
+Ruang lingkup: `src/panel.js`, `src/stream-reader.js`, `src/monitor.js`, `bookmarklet.txt`.
+
+| Fitur legacy | Kondisi versi lama |
+|---|---|
+| Kuota 5 jam dan 7 hari | Parser tersedia; pengguna melaporkan data kosong di akun Free |
+| Draft composer | Tidak dibaca terpisah |
+| Estimasi chat | Scan DOM dan `Math.ceil(chars / 4)`; hanya estimasi kasar |
+| Riwayat | Penyimpanan localStorage, tetapi tidak ada layar riwayat penuh |
+| Grafik | Belum ada |
+| Ambang notifikasi | Dua tingkat: Medium dan Danger |
+| Auto Prompt | Dapat mengirim satu prompt ketika Danger; bukan Auto Stop |
+| Panel | Drag, minimize, compact, resize, maximize/restore, posisi/ukuran tersimpan |
+| Bukti | T0/T1/T2/T3 dan log teknis |
+| T3 StreamTimeline | EOF transport sebelumnya dianggap terlalu dekat dengan akhir balasan; tidak aman untuk stream persisten |
+
+Inventaris fitur yang perlu dipertahankan ada di [INVENTAR_FITUR_LAMA.md](./INVENTAR_FITUR_LAMA.md).
+
+## B. Implementasi V2 saat ini
+
+| Area | Implementasi | Status bukti |
 |---|---|---|
-| Kuota asli 5 jam | Ada pembaca endpoint `/usage` dan metadata stream | BELUM TERBUKTI di akun Free |
-| Kuota asli 7 hari | Ada parser untuk key `7d` / weekly | BELUM TERBUKTI di akun Free |
-| Waktu reset | Disimpan dari timestamp sumber | BELUM diuji untuk semua format |
-| Estimasi pesan yang sudah tampil | DOM discan tiap 1,5 detik; ukuran teks dibagi 4 | ADA, tetapi perkiraan kasar dan selector DOM rapuh |
-| Teks yang sedang diketik | Composer tidak dibaca sebagai draft terpisah | BELUM ADA |
-| Riwayat penggunaan | Data estimasi ditulis ke localStorage | PENYIMPANAN ADA, layar riwayat belum ada |
-| Grafik penggunaan | Tidak ditemukan komponen grafik pada panel | BELUM ADA |
-| Notifikasi 50/80/90 | Saat ini hanya ambang Medium dan Danger | BELUM LENGKAP |
-| Auto Stop | Kode sekarang menjalankan Auto Prompt satu kali saat Danger | TIDAK SAMA DENGAN AUTO STOP |
-| Diagnostik | Bukti T0–T3 dan log ada | ADA, tetapi makna T3 untuk stream persisten belum benar |
-| Pengaturan panel | Buka/tutup, ukuran, posisi, mode ringkas, ambang, prompt | SEBAGIAN ADA |
-| Pulihkan fitur lama | Ada beberapa fitur panel lama | BELUM ADA inventaris fitur dan regression test lengkap |
+| Kuota REST | Normalizer 5h/7d, reset, data kosong/parsial | Lulus tes payload; Free account belum diverifikasi |
+| Classic completion SSE | Parser `message_limit` | Lulus tes parser/bridge tiruan |
+| StreamTimeline Connect | Decoder protobuf yang mencari label 5h/7d dan tipe nilai, tidak mengunci nomor field | Lulus tes fixture; format internal Claude tetap dapat berubah |
+| StreamTimeline base64 SSE | Decode frame Connect dari tiap event data | Lulus tes bridge tiruan |
+| fetch hook | Membaca clone response untuk endpoint relevan | Lulus tes tiruan |
+| XHR hook | Mendukung completion SSE dan timeline event stream | Lulus tes tiruan |
+| Estimator | Draft dan teks transcript dipisah; update panjang pesan tidak menggandakan seluruh isi | Core lulus tes; selector DOM Claude belum diuji pada perangkat pengguna |
+| Riwayat | Snapshot resmi dan estimasi disimpan terpisah secara lokal | Core lulus tes |
+| Grafik | Seri 5h, 7d, dan estimasi dipisah | UI dibuat; belum diuji visual di Android |
+| Notifikasi | Ambang resmi 50/80/90; UI meminta izin browser | Core lulus tes; notifikasi Android/Chrome belum diuji langsung |
+| Auto Stop | Controller core untuk antrean milik monitor | Belum ada antrean prompt V2 yang diintegrasikan ke UI; fitur belum aktif |
+| Diagnostik | T0, T1, T2; T3 completion klasik; transport-end terpisah | Bridge tiruan lulus; integrasi akun belum diverifikasi |
+| Panel | Drag, resize, maximize, minimize, compact, hide/reopen, state posisi/ukuran | UI dibuat; belum ada tes DOM/browser otomatis |
+| Fitur legacy Auto Prompt | Belum dipindahkan ke V2 | Belum |
+| Semua fitur lama setara | Beberapa fungsi seperti pengaturan Auto Prompt dan kontrol panel lama masih belum parity | Belum |
 
-## Bug/risiko teknis yang harus dibereskan
+## C. Keterbatasan pemasangan bookmarklet
 
-### 1. Bookmarklet mulai terlalu terlambat untuk menjamin kuota asli
+Bookmarklet dijalankan setelah halaman Claude sudah aktif. V2 meng-hook `fetch` dan `XMLHttpRequest` ketika bookmarklet dijalankan, sehingga dapat memantau permintaan baru yang melewati hook tersebut.
 
-Bookmarklet dijalankan setelah halaman Claude aktif. Kode saat ini mencoba membungkus `window.fetch`, `Response.prototype.body`, dan XHR sebagai fallback. Namun, jika koneksi `StreamTimeline` sudah dibuat dan body-nya sudah dibaca sebelum bookmarklet dipasang, monitor tidak dapat membaca ulang stream yang sedang berjalan.
+Namun:
+- Bookmarklet tidak bisa menjadi `document_start`.
+- Request/stream yang dibuat sebelum bookmarklet dipasang tidak bisa diputar ulang oleh monitor.
+- Jika Claude memakai referensi fetch yang sudah disimpan sebelum pemasangan, hook mungkin tidak melihat request tersebut.
+- Karena itu mode V2 melalui bookmarklet adalah **best-effort/late attach**, bukan jaminan tangkap semua stream.
 
-Karena kuota Free dapat ikut pada balasan stream, pemasangan terlambat dapat membuat T0 (PerformAction) terlihat tetapi tidak ada chunk/frame timeline yang dapat dibaca. Inilah penjelasan teknis yang paling sesuai dengan bukti T0/T1 yang sebelumnya dikirim pengguna; tetap perlu tes baru untuk memastikan pada build terbaru.
+Untuk tangkapan sejak halaman pertama dimuat dibutuhkan mekanisme pemasangan lebih awal seperti extension/userscript document_start. User saat ini mengutamakan bookmarklet, jadi versi bookmarklet harus menampilkan batasan ini secara terbuka.
 
-**Konsekuensi:** mode bookmarklet boleh menjadi best-effort, tetapi tidak boleh dijanjikan setara dengan pemasangan `document_start`. Untuk pembacaan yang dapat diuji konsisten, dibutuhkan bridge page-world yang terpasang sebelum skrip Claude berjalan. Jika tetap bookmarklet saja, status data harus menyatakan keterbatasan ini secara terbuka.
+## D. Aturan T3 yang benar
 
-### 2. T3 tidak boleh berarti koneksi timeline ditutup
+- T0: request PerformAction terdeteksi.
+- T1: byte/chunk stream pertama teramati.
+- T2: payload kuota resmi berhasil dinormalisasi.
+- T3: hanya dicatat ketika classic completion stream benar-benar berakhir.
+- StreamTimeline Connect trailer/EOF hanya dicatat sebagai `transport-end`; itu bukan bukti balasan selesai.
+- Jangan membuat status conversation busy/idle dari nomor protobuf yang belum diverifikasi.
 
-`StreamTimeline` dapat berupa stream persisten. Selesainya satu balasan tidak harus menutup koneksi. Kode sekarang mencatat T3 timeline saat reader mendapat EOF. Ini bukan indikator akhir balasan yang andal.
+## E. Tes otomatis terbaru
 
-V2 harus membaca event status Conversation dari frame timeline dan mengenali perubahan status berjalan menjadi selesai/idle untuk percakapan yang sama. EOF hanya berarti transport stream berakhir atau terputus.
+Run GitHub Actions:
+https://github.com/richgamerpro1-web/claude-mini-monitor/actions/runs/53132821820
 
-### 3. Estimator tidak memantau draft composer
+Hasil:
+- Node syntax checks untuk `src/v2/bridge.js`, `src/v2/dashboard.js`, dan `src/v2/loader.js` berhasil.
+- **55 tes lulus, 0 gagal, 0 dilewati.**
+- Termasuk normalisasi kuota, parser SSE/Connect/protobuf, estimator, history, thresholds, bridge fetch, completion XHR, dan XHR base64 StreamTimeline.
 
-`scanEstimatedUsage()` hanya mencari node pesan yang sudah menjadi bagian transcript. Ia tidak mempunyai jalur terpisah untuk teks di editor chat saat pengguna masih mengetik. V2 harus menampilkan:
-- Draft saat ini: perkiraan sementara, tidak masuk riwayat.
-- Pesan terkirim: estimasi ditambahkan sekali ke riwayat.
-- Respons Claude: estimasi diperbarui selama teks muncul, tanpa menghitung ulang karakter lama.
+Tes-tes ini memakai fixtures/simulasi. Ini **tidak membuktikan** browser Android pengguna menerima metadata kuota aktual dari server Claude.
 
-### 4. Estimator sekarang bukan penghitung token resmi
-
-Kode menggunakan `Math.ceil(chars / 4)`. Ini hanya aturan perkiraan karakter-ke-token, bukan tokenizer Claude dan bukan angka penggunaan kuota resmi. UI wajib menyebutnya "perkiraan token", menampilkan jumlah karakter/pesan pendukung, dan tidak menggunakannya untuk menyatakan sisa kuota Claude.
-
-### 5. Auto Prompt bukan Auto Stop
-
-Kode sekarang memasukkan prompt ke editor dan menekan tombol Kirim setelah ambang Danger. Itu bukan penghentian. V2 harus memisahkan:
-- Alert: hanya memberi peringatan.
-- Auto Stop: menghentikan antrean/pengiriman otomatis yang dibuat monitor.
-- Stop generation saat ini: hanya boleh diaktifkan bila tombol Stop Claude benar-benar terdeteksi dan tindakan tersebut dijelaskan serta dikonfirmasi oleh pengaturan pengguna.
-- Prompt lanjutan otomatis: fitur terpisah dan nonaktif secara default.
-
-Jangan pernah mengatakan monitor menghentikan proses yang sedang berjalan jika ia hanya mencegah prompt berikutnya.
-
-## Implementasi V2 yang mulai dibuat
-
-Modul baru sudah diletakkan di `src/v2/` agar tidak mengubah bundle lama:
-- `usage-normalizer.js`: data resmi REST dan message_limit.
-- `stream-parser.js`: SSE, Connect framing, protobuf quota dan conversation status.
-- `estimator.js`: draft sementara dan estimasi pesan terkirim/respons.
-- `history-store.js`: riwayat lokal agregat.
-- `thresholds.js`: ambang 50/80/90 dan Auto Stop untuk antrean monitor saja.
-
-Tes otomatis ada di `tests/v2/` dan dijalankan oleh GitHub Actions. Modul ini belum disambungkan ke UI, bridge, atau bookmarklet lama. Jangan gunakan sebagai build harian sampai integrasi dan regresi selesai.
-
-## Referensi open-source yang diperiksa
+## F. Referensi open-source
 
 1. `kr7shnasomani/claude-token-counter`
-   - `src/injected/bridge.js`: page-world bridge, fetch, SSE `message_limit`, Connect/StreamTimeline, status percakapan, dan handshake.
-   - `manifest.json`: bridge dipasang di `document_start`.
-   - `test/usage-parsing.test.js`, `test/wrong-data.test.js`, `test/dom-streaming.test.js`: pola pengujian data kosong, data salah akun/kedaluwarsa, dan stream DOM.
-   - URL: https://github.com/kr7shnasomani/claude-token-counter
+   - Pola page-world bridge `document_start`, SSE `message_limit`, Connect/StreamTimeline, dan tes parser/DOM.
+   - https://github.com/kr7shnasomani/claude-token-counter
 
 2. `claude-monitor/claude-monitor-browser-extension`
-   - `extension/background.js`: penyimpanan snapshot, sampling riwayat, refresh, notifikasi, dan status.
-   - `extension/page/stream.js`: pembaca stream di page world.
-   - URL: https://github.com/claude-monitor/claude-monitor-browser-extension
+   - Pola pemantauan stream page-world, riwayat lokal, dan notifikasi.
+   - Catatan penting dari kode StreamTimeline: protobuf dicari berdasarkan label window dan tipe wire, bukan mengandalkan nomor field tetap.
+   - https://github.com/claude-monitor/claude-monitor-browser-extension
 
-Referensi digunakan untuk pola arsitektur dan pengujian, bukan untuk menganggap struktur internal Claude sebagai API publik yang dijamin stabil.
+Referensi digunakan sebagai pola desain dan pengujian. Transport internal Claude bukan API publik yang dijamin stabil.
