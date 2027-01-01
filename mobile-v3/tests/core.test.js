@@ -34,6 +34,13 @@ function timelineQuota(nowSeconds, value) {
   const event = fieldBytes(4, limit);
   return fieldBytes(1, event);
 }
+function timelineQuotaNoReset(value) {
+  const window = concat(fieldVarint(1, 1), fieldDouble(3, value));
+  const entry = concat(fieldBytes(1, utf8("5h")), fieldBytes(2, window));
+  const limit = fieldBytes(13, entry);
+  const event = fieldBytes(4, limit);
+  return fieldBytes(1, event);
+}
 function timelineStatus(id, status) {
   const conversation = concat(fieldBytes(1, utf8(id)), fieldVarint(3, status));
   const update = fieldBytes(2, conversation);
@@ -160,6 +167,12 @@ test("protobuf parser reads quota map and floating-point utilization", () => {
   const result = C.parseTimelineEvent(payload, now);
   assert.equal(result.snapshot.fiveHour.percent, 21);
   assert.equal(result.snapshot.weekly, null);
+});
+
+test("protobuf quota percent remains valid when reset timestamp is omitted", () => {
+  const result = C.parseTimelineEvent(timelineQuotaNoReset(0.21), Date.now());
+  assert.equal(result.snapshot.fiveHour.percent, 21);
+  assert.equal(result.snapshot.fiveHour.resetAt, null);
 });
 
 test("protobuf parser reads conversation status for timeline end detection", () => {
