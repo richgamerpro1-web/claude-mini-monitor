@@ -322,10 +322,83 @@
     return null;
   }
 
-  function post(limits, orgId, eventKey, reply) {
+  function post(limits, orgId, eventKey, reply, dataSource) {
     if (!limits.session && !limits.weekly) return false;
-    window.postMessage({ source: 'claude-usage-monitor', type: 'stream-limits', limits, orgId, eventKey, reply }, location.origin);
+    window.postMessage({
+      source: 'claude-usage-monitor',
+      type: 'stream-limits',
+      limits, orgId, eventKey, reply,
+      dataSource: dataSource || 'reply-stream'
+    }, location.origin);
     return true;
+  }
+
+  function apiWindow(bucket) {
+    if (!bucket || typeof bucket !== 'object') return null;
+    const rawPct = bucket.utilization ?? bucket.percent;
+    const percentage = Number(rawPct);
+    const rawReset = bucket.resets_at;
+    const resetTime = typeof rawReset === 'number'
+      ? (rawReset > 1e12 ? rawReset : rawReset * 1000)
+      : Date.parse(rawReset || '');
+    if (!Number.isFinite(percentage) || percentage < 0 ||
+        !Number.isFinite(resetTime) || resetTime <= 0) return null;
+    return { percentage: Math.min(100, percentage), resetTime };
+  }
+
+  let officialUsagePlan = 'unknown';
+
+  async function refreshOfficialUsageApi() {
+    try {
+      const options = {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+        headers: { Accept: 'application/json, text/plain, */*' }
+      };
+      const orgResponse = await previousFetch.call(window, '/api/organizations', options);
+      if (!orgResponse.ok) throw new Error('organizations-http');
+      const orgPayload = await orgResponse.json();
+      const orgs = Array.isArray(orgPayload) ? orgPayload
+        : Array.isArray(orgPayload?.organizations) ? orgPayload.organizations : [];
+      const chatOrgs = orgs.filter(org =>
+        org && Array.isArray(org.capabilities) && org.capabilities.includes('chat'));
+      const org = chatOrgs[0] || orgs[0];
+      const orgId = org && (org.uuid || org.organization_uuid || org.id);
+      if (!orgId) throw new Error('organization-not-found');
+
+      const tier = String(org.rate_limit_tier || '').toLowerCase();
+      const capabilities = Array.isArray(org.capabilities) ? org.capabilities : [];
+      if (capabilities.includes('claude_pro') || tier.includes('pro')) officialUsagePlan = 'Pro';
+      else if (capabilities.includes('claude_max') || tier.includes('max')) officialUsagePlan = 'Max';
+      else if (tier.includes('team')) officialUsagePlan = 'Team';
+      else if (tier.includes('enterprise') || org.raven_type) officialUsagePlan = 'Team';
+      else if (tier.includes('free') || tier === 'default' || tier === 'default_claude_ai') officialUsagePlan = 'Free';
+      else officialUsagePlan = 'unknown';
+
+      const usageResponse = await previousFetch.call(
+        window,
+        '/api/organizations/' + encodeURIComponent(String(orgId)) + '/usage',
+        options
+      );
+      if (!usageResponse.ok) throw new Error('usage-http');
+      const usage = await usageResponse.json();
+      const limits = Array.isArray(usage?.limits) ? usage.limits : [];
+      const sessionScoped = limits.find(item => item?.kind === 'session');
+      const weeklyScoped = limits.find(item => item?.kind === 'weekly_all');
+      const session = apiWindow(sessionScoped) || apiWindow(usage?.five_hour);
+      const weekly = apiWindow(weeklyScoped) || apiWindow(usage?.seven_day);
+
+      if (!session && !weekly) {
+        notify('official-empty', { plan: officialUsagePlan, source: 'usage-api' });
+        return officialUsagePlan;
+      }
+      post({ session, weekly }, String(orgId), null, false, 'usage-api');
+      return officialUsagePlan;
+    } catch {
+      notify('official-api-error');
+      return 'unknown';
+    }
   }
 
   function postMiss(orgId) {
@@ -882,4 +955,20 @@
     }
     return (hash >>> 0).toString(16).padStart(8, '0');
   }
+
+  // Try the official usage endpoint once at startup. Paid plans also get a
+  // low-frequency refresh; Free accounts receive empty buckets here and rely
+  // on the official metadata attached to each reply.
+  refreshOfficialUsageApi().then(plan => {
+    if (plan !== 'Free') {
+      setInterval(() => {
+        if (document.visibilityState === 'visible') refreshOfficialUsageApi();
+      }, 180000);
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && officialUsagePlan !== 'Free') {
+      refreshOfficialUsageApi();
+    }
+  });
 })();
