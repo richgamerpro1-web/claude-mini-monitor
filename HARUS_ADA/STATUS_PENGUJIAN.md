@@ -84,3 +84,12 @@ Untuk jaminan pemasangan sebelum skrip Claude, diperlukan mekanisme document_sta
 - "Panel muncul" bukan bukti kuota terbaca.
 - "T0 terlihat" bukan bukti metadata kuota didapat.
 - Estimasi token tidak pernah dipakai untuk mengarang persentase kuota.
+
+
+## Perbaikan pemasangan 1 Januari 2027
+
+- Ditemukan variabel `ORIGIN` belum didefinisikan di dashboard saat memvalidasi pesan bridge; sudah diperbaiki pada commit `2d995f06e128f473115800156ef3e12c72d76fd0`.
+- Loader eksternal yang menyuntikkan beberapa tag script diganti untuk jalur bookmarklet menjadi bundle mandiri di `bookmarklet-v2.txt`. Tujuannya menghindari ketergantungan pada injeksi script eksternal dari CDN.
+- Bookmarklet bundle berisi tujuh modul V2 dan diuji parse/syntax melalui V8: PASS.
+- GitHub Actions run `53134224304`: SUCCESS untuk commit `6cdc18bb78a735da873241cc8aa458e10fff6155`.
+- Uji pada browser Android milik pengguna belum dilakukan ulang. Jangan klaim panel atau kuota sudah berhasil sampai tes perangkat selesai.
