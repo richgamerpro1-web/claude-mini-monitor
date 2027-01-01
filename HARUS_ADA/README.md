@@ -94,3 +94,18 @@ Folder ini berisi spesifikasi wajib sebelum implementasi dashboard V2.
 - `tests/v2/`: tes normalizer, parser, estimator, history, threshold, dan bridge.
 
 V2 sudah memiliki UI dan bridge terpisah, tetapi belum menjadi build produksi: Auto Stop dan migrasi lengkap fitur lama masih tertunda. Bookmarklet hanya hook setelah halaman berjalan, sehingga tidak setara dengan `document_start`. Repo lama dan `bookmarklet.txt` lama tidak ditimpa.
+
+## Implementasi program baru: Mobile V3
+
+V2 di atas tetap sebagai arsip eksperimen dan tidak lagi menjadi dasar implementasi baru. Program baru untuk Chrome Android berada di folder terpisah `../mobile-v3/` dan tidak mengimpor kode V2 atau legacy.
+
+- [Bookmarklet GitHub Mobile V3](../bookmarklet-mobile-v3.txt)
+- [Source dan cara instalasi](../mobile-v3/README.md)
+- [Pemetaan seluruh fitur wajib](../mobile-v3/FEATURE_MAP.md)
+- [Rencana tes Android dan release gates](../mobile-v3/TEST_PLAN.md)
+- [Status hasil CI dan batasan perangkat](../mobile-v3/STATUS.md)
+- [Atribusi riset GitHub dan lisensi](../mobile-v3/THIRD_PARTY_NOTICES.md)
+
+Mobile V3 menjaga persentase kuota server per organisasi agar tetap terlihat pada chat baru. Untuk akun Free, bila sumber resmi tidak mengirim window 7 hari, panel menampilkan `—`; angka mingguan tidak boleh direkayasa dari estimasi. Auto Stop hanya berlaku pada prompt otomatis yang dikendalikan monitor dan bukan pembatalan generation yang sudah berjalan di server Claude.
+
+Tes inti dan browser Chromium simulasi dicatat pada dokumen STATUS_PENGUJIAN V3. Tes simulasi bukan pengganti tes fisik Android Chrome; status uji perangkat harus dilaporkan terpisah.
