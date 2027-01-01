@@ -1,8 +1,8 @@
 # Status Mobile V3
 
 Last completed full CI run:
-- Code/test commit: 2f5e16b1a3ae3dacc4ba08aa5998532e255d6062
-- GitHub Actions run: https://github.com/richgamerpro1-web/claude-mini-monitor/actions/runs/53137392830
+- Tested commit: 32cd2776d7efc4430b70fcca64323752f64e8ff2
+- GitHub Actions run: https://github.com/richgamerpro1-web/claude-mini-monitor/actions/runs/53137927750
 - Result: SUCCESS
 - Syntax checks: core.js, monitor.js, launcher.js
 - Unit tests: 30 passed, 0 failed
@@ -10,13 +10,16 @@ Last completed full CI run:
 
 ## Browser smoke scenario
 
-- Loaded the new V3 core and monitor on a simulated claude.ai origin.
-- Simulated Free REST usage endpoint returning empty 5h/7d windows.
-- Simulated completion SSE with official message_limit values: 21% for 5h and 37% for 7d.
-- Verified both values render as server percentages, not estimates.
-- Verified T0/T1/T2/T3 evidence, per-organization local persistence, and retaining the snapshot after changing to a new chat route.
-- Verified Utama, Grafik, Riwayat, Pengaturan, Bukti, minimize, compact, maximize/restore, close and FAB reopen.
-- Verified no uncaught JavaScript errors in the smoke page.
+- Runs the actual one-line GitHub bookmarklet from bookmarklet-mobile-v3.txt.
+- Exercises the launcher → core.js → monitor.js loading chain through the GitHub CDN route.
+- Simulates claude.ai on a 390×844 mobile viewport.
+- Simulates Free REST usage endpoint returning empty 5h/7d windows.
+- Simulates completion SSE with official message_limit values: 21% for 5h and 37% for 7d.
+- Verifies values render as server percentages, not estimates.
+- Verifies T0/T1/T2/T3 evidence, per-organization local persistence, and retaining snapshot after moving to a new chat route.
+- Verifies Utama, Grafik, Riwayat, Pengaturan, Bukti, minimize, compact, maximize/restore, close and FAB reopen.
+- Verifies launcher status overlay is removed after activation and does not cover the panel controls.
+- Verifies no uncaught JavaScript errors in the smoke page.
 
 ## Safety and performance decisions
 
@@ -28,6 +31,7 @@ Last completed full CI run:
 - Each Connect frame is limited to 4 MB before decode.
 - Only official server percentages feed the 5h/7d bars and threshold alerts.
 - Cached percentages are keyed by organization ID and survive SPA navigation to a new chat.
+- Threshold notifications are deduplicated if reset metadata is absent and re-arm if usage drops below the configured threshold.
 
 ## Not yet verified on a physical device or live account
 
