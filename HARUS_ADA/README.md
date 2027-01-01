@@ -71,3 +71,22 @@ Folder ini berisi spesifikasi wajib sebelum implementasi dashboard V2.
 - Diagnostik menjelaskan dengan jelas jika metadata resmi tidak tersedia.
 - Fitur lama yang disetujui tetap tersedia.
 - Tidak ada tombol yang hanya menjadi hiasan atau refresh palsu.
+
+
+## Dokumen kerja
+
+- [Audit kode lama dan gap fitur](./AUDIT_KODE_SEKARANG.md)
+- [Arsitektur V2 dan batas sumber data](./ARSITEKTUR_V2.md)
+- [Daftar tes wajib dan kriteria rilis](./TEST_PLAN.md)
+- [Status implementasi dan hasil pengujian](./STATUS_PENGUJIAN.md)
+
+## Implementasi V2 yang sudah dipisahkan
+
+- `src/v2/usage-normalizer.js`: normalisasi payload kuota REST dan message_limit.
+- `src/v2/stream-parser.js`: parser SSE, Connect framing, dan bentuk event StreamTimeline protobuf.
+- `src/v2/estimator.js`: estimasi teks terlihat dan draft composer secara terpisah.
+- `src/v2/history-store.js`: penyimpanan riwayat agregat lokal, tanpa isi prompt/respons.
+- `src/v2/thresholds.js`: ambang resmi 50/80/90 dan kontrol Auto Stop untuk antrean milik monitor.
+- `tests/v2/`: tes unit untuk setiap modul.
+
+Modul-modul ini masih terisolasi dan **belum dipasang ke panel/loader bookmarklet lama**. Tujuannya supaya kode baru bisa diuji dahulu tanpa merusak fitur lama.
