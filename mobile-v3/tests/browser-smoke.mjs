@@ -9,6 +9,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
 const core = await readFile(resolve(root, "mobile-v3/core.js"));
 const monitor = await readFile(resolve(root, "mobile-v3/monitor.js"));
+const launcher = await readFile(resolve(root, "mobile-v3/launcher.js"));
+const bookmarkletCode = (await readFile(resolve(root, "bookmarklet-mobile-v3.txt"), "utf8"))
+  .trim().replace(/^javascript:/, "");
 const errors = [];
 
 const html = [
@@ -16,7 +19,6 @@ const html = [
   "<main><h1>Claude simulated page</h1><div data-testid='user-message'>Old prompt</div><div data-testid='assistant-message'>Old reply</div>",
   "<div data-testid='chat-input'><div contenteditable='true' role='textbox'> </div></div></main>",
   "<script>window.__smokeErrors=[];window.addEventListener('error',e=>window.__smokeErrors.push(String(e.message)));window.addEventListener('unhandledrejection',e=>window.__smokeErrors.push(String(e.reason)));</script>",
-  "<script src='/mobile-v3/core.js'></script><script src='/mobile-v3/monitor.js'></script>",
   "</body></html>"
 ].join("");
 
@@ -98,7 +100,22 @@ try {
   });
   const page = await context.newPage();
   page.on("pageerror", error => errors.push(error.message));
+  await page.route("https://cdn.jsdelivr.net/**", async route => {
+    const pathname = new URL(route.request().url()).pathname;
+    let body = null;
+    if (pathname.endsWith("/mobile-v3/launcher.js")) body = launcher;
+    else if (pathname.endsWith("/mobile-v3/core.js")) body = core;
+    else if (pathname.endsWith("/mobile-v3/monitor.js")) body = monitor;
+    if (body === null) return route.continue();
+    await route.fulfill({ status: 200, contentType: "application/javascript; charset=utf-8", body });
+  });
   await page.goto("http://claude.ai:" + port + "/", { waitUntil: "domcontentloaded" });
+  await page.evaluate(code => {
+    const script = document.createElement("script");
+    script.textContent = code;
+    document.head.appendChild(script);
+    script.remove();
+  }, bookmarkletCode);
   await page.waitForSelector("#cmu-mobile-v3-panel", { timeout: 10000 });
   assert.ok(await page.locator("#cmu-mobile-v3-panel").isVisible(), "mobile panel should render");
   assert.equal(await page.evaluate(() => location.hostname), "claude.ai");
