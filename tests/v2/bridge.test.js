@@ -44,10 +44,36 @@ function timelineStatusPayload(status) {
 }
 function wait(ms = 30) { return new Promise(resolve => setTimeout(resolve, ms)); }
 
-function setupBridge(fetchImpl) {
+function makeFakeXhrClass(contentType, responseText) {
+  return class FakeXHR {
+    constructor() {
+      this.listeners = {};
+      this.status = 200;
+      this.responseType = "";
+      this.responseText = "";
+      this._contentType = contentType;
+      this._payloadText = responseText;
+    }
+    open(method, url) { this.method = method; this.url = url; }
+    addEventListener(type, callback) {
+      (this.listeners[type] ||= []).push(callback);
+    }
+    getResponseHeader(name) {
+      return name.toLowerCase() === "content-type" ? this._contentType : null;
+    }
+    send() {
+      this.responseText = this._payloadText;
+      for (const callback of this.listeners.progress || []) callback({ target: this });
+      for (const callback of this.listeners.loadend || []) callback({ target: this });
+    }
+  };
+}
+
+function setupBridge(fetchImpl, XHRClass) {
   const messages = [];
   const window = {
     fetch: fetchImpl,
+    XMLHttpRequest: XHRClass,
     postMessage(data, origin) { messages.push({ data, origin }); },
     __cmuV2Bridge: null,
     ClaudeMiniV2: { usage, stream }
@@ -56,7 +82,7 @@ function setupBridge(fetchImpl) {
     window,
     location: { origin: "https://claude.ai", href: "https://claude.ai/" },
     URL, Request, Response, TextDecoder, TextEncoder, Uint8Array, DataView,
-    Blob, DecompressionStream, atob, Date, Map, Set, String, Number, Boolean,
+    Blob, DecompressionStream, atob, Date, Map, Set, String, Number, Boolean, ArrayBuffer,
     Math, JSON, Error, Promise, setTimeout, clearTimeout, console
   };
   const code = fs.readFileSync(path.join(__dirname, "../../src/v2/bridge.js"), "utf8");
@@ -132,4 +158,39 @@ test("StreamTimeline transport trailer is not falsely reported as reply end", as
   assert.equal(h.messages.filter(x => x.data.type === "reply-start").length, 0);
   assert.equal(h.messages.filter(x => x.data.type === "reply-end").length, 0);
   assert.equal(h.messages.filter(x => x.data.type === "transport-end").length, 1);
+});
+
+test("bridge reads official message_limit from completion SSE through XHR", async () => {
+  const body = 'data: {"type":"message_limit","message_limit":{"windows":{"5h":{"utilization":0.35,"resets_at":1790000000}}}}\\n\\n';
+  const XHR = makeFakeXhrClass("text/event-stream", body);
+  const h = setupBridge(async () => new Response(JSON.stringify([]), {
+    headers: { "content-type": "application/json" }
+  }), XHR);
+  const xhr = new h.window.XMLHttpRequest();
+  xhr.open("POST", "https://claude.ai/api/organizations/org/chat_conversations/c1/completion");
+  xhr.send();
+  await wait(30);
+  const quota = h.messages.find(x => x.data.type === "official-usage");
+  assert.ok(quota);
+  assert.equal(quota.data.payload.source, "message_limit-sse-xhr");
+  assert.equal(quota.data.payload.session.percent, 35);
+  assert.ok(h.messages.some(x => x.data.type === "reply-end"));
+});
+
+test("bridge reads base64 StreamTimeline Connect quota through XHR event stream", async () => {
+  const frame = connectFrame(0, timelineQuotaPayload());
+  const encoded = Buffer.from(frame).toString("base64");
+  const XHR = makeFakeXhrClass("text/event-stream", "data: " + encoded + "\\n\\n");
+  const h = setupBridge(async () => new Response(JSON.stringify([]), {
+    headers: { "content-type": "application/json" }
+  }), XHR);
+  const xhr = new h.window.XMLHttpRequest();
+  xhr.open("POST", "https://claude.ai/claudeai-rpc/ConversationService/StreamTimeline");
+  xhr.send();
+  await wait(40);
+  const quota = h.messages.find(x => x.data.type === "official-usage");
+  assert.ok(quota);
+  assert.equal(quota.data.payload.source, "streamtimeline");
+  assert.equal(quota.data.payload.session.percent, 65);
+  assert.ok(h.messages.some(x => x.data.type === "transport-end"));
 });
