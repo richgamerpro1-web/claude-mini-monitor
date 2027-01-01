@@ -161,7 +161,7 @@ test("StreamTimeline transport trailer is not falsely reported as reply end", as
 });
 
 test("bridge reads official message_limit from completion SSE through XHR", async () => {
-  const body = 'data: {"type":"message_limit","message_limit":{"windows":{"5h":{"utilization":0.35,"resets_at":1790000000}}}}\\n\\n';
+  const body = 'data: {"type":"message_limit","message_limit":{"windows":{"5h":{"utilization":0.35,"resets_at":1790000000}}}}\n\n';
   const XHR = makeFakeXhrClass("text/event-stream", body);
   const h = setupBridge(async () => new Response(JSON.stringify([]), {
     headers: { "content-type": "application/json" }
@@ -180,7 +180,7 @@ test("bridge reads official message_limit from completion SSE through XHR", asyn
 test("bridge reads base64 StreamTimeline Connect quota through XHR event stream", async () => {
   const frame = connectFrame(0, timelineQuotaPayload());
   const encoded = Buffer.from(frame).toString("base64");
-  const XHR = makeFakeXhrClass("text/event-stream", "data: " + encoded + "\\n\\n");
+  const XHR = makeFakeXhrClass("text/event-stream", "data: " + encoded + "\n\n");
   const h = setupBridge(async () => new Response(JSON.stringify([]), {
     headers: { "content-type": "application/json" }
   }), XHR);
