@@ -76,6 +76,7 @@ Folder ini berisi spesifikasi wajib sebelum implementasi dashboard V2.
 ## Dokumen kerja
 
 - [Audit kode lama dan gap fitur](./AUDIT_KODE_SEKARANG.md)
+- [Inventaris fitur lama yang wajib dipertahankan](./INVENTAR_FITUR_LAMA.md)
 - [Arsitektur V2 dan batas sumber data](./ARSITEKTUR_V2.md)
 - [Daftar tes wajib dan kriteria rilis](./TEST_PLAN.md)
 - [Status implementasi dan hasil pengujian](./STATUS_PENGUJIAN.md)
