@@ -11,6 +11,7 @@
   if (document.getElementById("cmu-v2-panel")) return;
 
   const SOURCE = "claude-mini-monitor-v2";
+  const ORIGIN = location.origin;
   const DAY = 86400000;
   const $ = (selector, root = panel) => root.querySelector(selector);
   const safeRead = (key, fallback) => {
