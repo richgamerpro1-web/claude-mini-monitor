@@ -46,11 +46,14 @@
   let currentView = "summary";
   let minimized = safeRead("cmu_v2_minimized", false) === true;
   let compact = safeRead("cmu_v2_compact", false) === true;
+  let maximized = false;
+  const savedPanelState = safeRead("cmu_v2_panel_state", null);
+  let savedNormalSize = null;
 
   const style = document.createElement("style");
   style.id = "cmu-v2-style";
   style.textContent = `
-    #cmu-v2-panel{position:fixed;z-index:2147483646;right:14px;bottom:14px;width:min(370px,calc(100vw - 20px));max-height:84vh;overflow:auto;background:#151923;color:#f5f6f8;border:1px solid #394151;border-radius:14px;box-shadow:0 12px 38px #0008;font:13px/1.45 system-ui,-apple-system,Arial,sans-serif}
+    #cmu-v2-panel{position:fixed;z-index:2147483647;right:14px;bottom:14px;width:min(370px,calc(100vw - 20px));min-width:260px;min-height:180px;max-width:calc(100vw - 12px);max-height:84vh;resize:both;overflow:auto;background:#151923;color:#f5f6f8;border:1px solid #394151;border-radius:14px;box-shadow:0 12px 38px #0008;font:13px/1.45 system-ui,-apple-system,Arial,sans-serif}
     #cmu-v2-panel *{box-sizing:border-box}#cmu-v2-panel button,#cmu-v2-panel input{font:inherit}
     #cmu-v2-panel button{cursor:pointer;border:1px solid #485164;background:#252d3b;color:#f5f6f8;border-radius:8px;padding:6px 9px}
     #cmu-v2-panel button:active{transform:scale(.98)}#cmu-v2-panel .v2-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#202735;position:sticky;top:0;z-index:2;cursor:move}
@@ -82,8 +85,9 @@
       <strong>Claude Mini Monitor V2</strong>
       <div class="v2-controls">
         <button data-action="compact" title="Ringkas">↔</button>
+        <button data-action="maximize" title="Maksimalkan / pulihkan">□</button>
         <button data-action="minimize" title="Minimalkan">−</button>
-        <button data-action="close" title="Tutup">×</button>
+        <button data-action="close" title="Sembunyikan panel">×</button>
       </div>
     </div>
     <div class="v2-body">
@@ -101,6 +105,29 @@
   document.body.appendChild(panel);
   panel.dataset.minimized = minimized ? "true" : "false";
   panel.dataset.compact = compact ? "true" : "false";
+
+  function savePanelState() {
+    const rect = panel.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    safeWrite("cmu_v2_panel_state", {
+      left: Math.max(0, Math.min(innerWidth - rect.width, rect.left)),
+      top: Math.max(0, Math.min(innerHeight - Math.min(rect.height, 64), rect.top)),
+      width: rect.width,
+      height: rect.height
+    });
+  }
+  if (savedPanelState && Number.isFinite(savedPanelState.left) && Number.isFinite(savedPanelState.top)) {
+    panel.style.left = Math.max(0, Math.min(innerWidth - 180, savedPanelState.left)) + "px";
+    panel.style.top = Math.max(0, Math.min(innerHeight - 64, savedPanelState.top)) + "px";
+    panel.style.right = "auto";
+    panel.style.bottom = "auto";
+    if (Number.isFinite(savedPanelState.width)) panel.style.width = Math.max(260, Math.min(innerWidth - 12, savedPanelState.width)) + "px";
+    if (Number.isFinite(savedPanelState.height)) panel.style.height = Math.max(180, Math.min(innerHeight * 0.84, savedPanelState.height)) + "px";
+  }
+  if (typeof ResizeObserver === "function") {
+    const resizeObserver = new ResizeObserver(() => { if (!maximized) savePanelState(); });
+    resizeObserver.observe(panel);
+  }
 
   function addLog(label, detail) {
     const at = new Date().toLocaleTimeString();
@@ -189,6 +216,8 @@
         <div class="v2-sub">BELUM TERINTEGRASI — saat ini belum ada antrean prompt yang dimiliki monitor untuk dihentikan.</div>
         <div class="v2-sub">Tidak akan menghentikan balasan Claude yang sedang berjalan atau mengaku berhasil sebelum ada mekanisme yang terbukti.</div>
         <button data-action="autostop-info">Periksa kesiapan Auto Stop</button>
+        <div class="v2-setting"><span>Notifikasi browser</span><span>${window.Notification ? Notification.permission : "tidak didukung"}</span></div>
+        <button data-action="enable-notifications">Aktifkan notifikasi</button>
       </section>
       <section class="v2-card">
         <strong>Tampilan</strong>
@@ -202,7 +231,7 @@
     view.innerHTML = `
       <section class="v2-card"><strong>Bukti siklus pemantauan</strong>${entries}</section>
       <section class="v2-card"><strong>Status pemasangan</strong><div class="v2-sub">${mode}</div><div class="v2-sub">Bookmarklet dipasang setelah halaman aktif; request lama tidak dapat diputar ulang.</div></section>
-      <section class="v2-card"><strong>Log teknis</strong><div class="v2-log">${log.map(escapeHtml).join("\n") || "Belum ada log."}</div><button data-action="copy-log">Salin bukti</button></section>`;
+      <section class="v2-card"><strong>Log teknis</strong><div class="v2-log">${log.map(escapeHtml).join("\n") || "Belum ada log."}</div><button data-action="copy-log">Salin bukti</button> <button data-action="clear-log">Hapus bukti</button></section>`;
   }
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -407,10 +436,41 @@
       minimized = !minimized; panel.dataset.minimized = String(minimized);
       safeWrite("cmu_v2_minimized", minimized);
     } else if (action === "close") {
+      savePanelState();
       panel.style.display = "none";
       window.__cmuV2Dashboard.hidden = true;
+    } else if (action === "maximize") {
+      maximized = !maximized;
+      if (maximized) {
+        const rect = panel.getBoundingClientRect();
+        savedNormalSize = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+        panel.style.left = "4vw"; panel.style.top = "5vh";
+        panel.style.right = "auto"; panel.style.bottom = "auto";
+        panel.style.width = "92vw"; panel.style.height = "88vh"; panel.style.maxHeight = "88vh";
+      } else {
+        const state = savedNormalSize || savedPanelState;
+        panel.style.width = state?.width ? state.width + "px" : "min(370px,calc(100vw - 20px))";
+        panel.style.height = state?.height ? state.height + "px" : "";
+        panel.style.left = state?.left !== undefined ? state.left + "px" : "";
+        panel.style.top = state?.top !== undefined ? state.top + "px" : "";
+        panel.style.right = state?.left !== undefined ? "auto" : "14px";
+        panel.style.bottom = state?.top !== undefined ? "auto" : "14px";
+        panel.style.maxHeight = "84vh";
+        savePanelState();
+      }
     } else if (action === "save-thresholds") saveThresholds();
     else if (action === "autostop-info") toast("Belum aktif: antrean prompt otomatis milik monitor belum tersedia.");
+    else if (action === "enable-notifications") {
+      if (!window.Notification) toast("Browser ini tidak mendukung notifikasi.");
+      else if (Notification.permission === "granted") toast("Notifikasi sudah diizinkan.");
+      else if (Notification.permission === "denied") toast("Izin notifikasi diblokir di pengaturan browser.");
+      else Notification.requestPermission().then(result => toast(result === "granted" ? "Notifikasi diizinkan." : "Izin notifikasi belum diberikan."));
+    } else if (action === "clear-log") {
+      log.length = 0;
+      for (const key of Object.keys(evidence)) evidence[key] = null;
+      renderCurrentView();
+      toast("Log dan bukti V2 dihapus.");
+    }
     else if (action === "clear-history") {
       if (confirm("Hapus seluruh riwayat V2 di perangkat ini?")) {
         history.clear(); estimate.clear(); safeWrite("cmu_v2_estimator_state", []);
@@ -443,7 +503,7 @@
     panel.style.top = Math.max(0, Math.min(innerHeight - 52, event.clientY - drag.y)) + "px";
     panel.style.right = "auto"; panel.style.bottom = "auto";
   });
-  const stopDrag = () => { drag = null; };
+  const stopDrag = () => { drag = null; savePanelState(); };
   head.addEventListener("pointerup", stopDrag);
   head.addEventListener("pointercancel", stopDrag);
 
