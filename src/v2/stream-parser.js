@@ -1,6 +1,7 @@
 /* Pure stream helpers for Claude Mini Monitor V2.
- * Uses the observed Claude message_limit and StreamTimeline protobuf shapes.
- * These are undocumented private web transports: validate every field strictly.
+ * Claude's StreamTimeline protobuf is private and versioned: field numbers
+ * are deliberately not assumed. We locate 5h/7d labels and their numeric
+ * fields recursively, validating timestamps before treating them as resets.
  */
 (function (root, factory) {
   const api = factory();
@@ -13,6 +14,7 @@
   "use strict";
 
   const textDecoder = new TextDecoder();
+  const MAX_DEPTH = 8;
 
   function parseSseJsonLine(line) {
     const value = String(line || "").trim();
@@ -58,132 +60,116 @@
     });
   }
 
-  function readVarint(bytes, state) {
+  function readVarint(bytes, state, end) {
     let value = 0;
     let multiplier = 1;
-    for (let i = 0; i < 10; i++) {
-      if (state.pos >= bytes.length) throw new Error("truncated varint");
+    for (let i = 0; i < 10 && state.pos < end; i++) {
       const byte = bytes[state.pos++];
       value += (byte & 0x7f) * multiplier;
       if (byte < 0x80) return value;
       multiplier *= 128;
     }
-    throw new Error("varint too long");
+    throw new Error("invalid or truncated varint");
   }
 
-  function decodeProtoFields(bytes) {
-    if (!(bytes instanceof Uint8Array)) throw new TypeError("protobuf payload must be Uint8Array");
-    const fields = new Map();
-    const state = { pos: 0 };
-    while (state.pos < bytes.length) {
-      const tag = readVarint(bytes, state);
-      const fieldNumber = Math.floor(tag / 8);
-      const wireType = tag % 8;
-      if (fieldNumber <= 0) throw new Error("invalid protobuf field");
-      let value;
-      if (wireType === 0) {
-        value = readVarint(bytes, state);
-      } else if (wireType === 1) {
-        if (state.pos + 8 > bytes.length) throw new Error("truncated fixed64");
-        value = new DataView(bytes.buffer, bytes.byteOffset + state.pos, 8).getFloat64(0, true);
-        state.pos += 8;
-      } else if (wireType === 2) {
-        const length = readVarint(bytes, state);
-        if (length > bytes.length - state.pos) throw new Error("truncated bytes");
-        value = bytes.subarray(state.pos, state.pos + length);
-        state.pos += length;
-      } else if (wireType === 5) {
-        if (state.pos + 4 > bytes.length) throw new Error("truncated fixed32");
-        state.pos += 4;
-        continue;
-      } else {
-        throw new Error("unsupported protobuf wire type");
-      }
-      if (!fields.has(fieldNumber)) fields.set(fieldNumber, []);
-      fields.get(fieldNumber).push(value);
-    }
-    return fields;
-  }
-
-  const first = (fields, field) => fields.get(field)?.[0];
-
-  function decodeTimestamp(value) {
-    if (!(value instanceof Uint8Array)) return null;
-    const fields = decodeProtoFields(value);
-    const seconds = first(fields, 1);
-    if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) return null;
-    const nanos = first(fields, 2);
-    const extra = typeof nanos === "number" && Number.isFinite(nanos) ? nanos / 1e6 : 0;
-    return Math.trunc(seconds * 1000 + extra);
-  }
-
-  function decodeTimelinePayload(payload, receivedAt) {
+  function parseProtoFields(bytes, start = 0, end = bytes.length) {
+    if (!(bytes instanceof Uint8Array) || start < 0 || end > bytes.length || start > end) return null;
+    const fields = [];
+    const state = { pos: start };
     try {
-      const outer = decodeProtoFields(payload);
-      const eventBytes = first(outer, 1);
-      if (!(eventBytes instanceof Uint8Array)) return null;
-      const event = decodeProtoFields(eventBytes);
-
-      // StreamTimeline event variant: ConversationUpdate.
-      const updateBytes = first(event, 1);
-      if (updateBytes instanceof Uint8Array) {
-        const update = decodeProtoFields(updateBytes);
-        const conversationBytes = first(update, 2);
-        if (conversationBytes instanceof Uint8Array) {
-          const conversation = decodeProtoFields(conversationBytes);
-          const idBytes = first(conversation, 1);
-          const status = first(conversation, 3);
-          const conversationId = idBytes instanceof Uint8Array ? textDecoder.decode(idBytes) : null;
-          if (typeof status === "number") {
-            const busy = new Set([2, 3, 6]);
-            const ended = new Set([1, 4, 5]);
-            return {
-              kind: "conversation-status",
-              conversationId,
-              status,
-              phase: busy.has(status) ? "busy" : ended.has(status) ? "ended" : "unknown"
-            };
-          }
+      while (state.pos < end) {
+        const tag = readVarint(bytes, state, end);
+        if (tag < 8) return null;
+        const field = Math.floor(tag / 8);
+        const wire = tag % 8;
+        if (wire === 0) {
+          fields.push({ field, wire, value: readVarint(bytes, state, end) });
+        } else if (wire === 1 || wire === 5) {
+          const size = wire === 1 ? 8 : 4;
+          if (state.pos + size > end) return null;
+          fields.push({ field, wire, start: state.pos, end: state.pos + size });
+          state.pos += size;
+        } else if (wire === 2) {
+          const length = readVarint(bytes, state, end);
+          if (length > end - state.pos) return null;
+          fields.push({ field, wire, start: state.pos, end: state.pos + length });
+          state.pos += length;
+        } else {
+          return null;
         }
       }
-
-      // StreamTimeline event variant: message_limit.
-      const limitBytes = first(event, 4);
-      if (!(limitBytes instanceof Uint8Array)) return null;
-      const limit = decodeProtoFields(limitBytes);
-      const entries = limit.get(13) || [];
-      const windows = {};
-      for (const entryBytes of entries) {
-        if (!(entryBytes instanceof Uint8Array)) continue;
-        const entry = decodeProtoFields(entryBytes);
-        const keyBytes = first(entry, 1);
-        const windowBytes = first(entry, 2);
-        if (!(keyBytes instanceof Uint8Array) || !(windowBytes instanceof Uint8Array)) continue;
-        const key = textDecoder.decode(keyBytes);
-        if (key !== "5h" && key !== "7d") continue;
-        const window = decodeProtoFields(windowBytes);
-        const resetAt = decodeTimestamp(first(window, 2));
-        const utilizationRaw = first(window, 3);
-        const status = first(window, 1);
-        if (resetAt === null) continue;
-        if (typeof utilizationRaw !== "number" || !Number.isFinite(utilizationRaw) || utilizationRaw < 0) continue;
-        windows[key] = {
-          utilization: utilizationRaw,
-          resets_at: resetAt,
-          status: status === 3 ? "exceeded_limit" : "within_limit"
-        };
-      }
-      if (!Object.keys(windows).length) return null;
-      return {
-        kind: "message-limit",
-        source: "streamtimeline",
-        receivedAt: Number.isFinite(receivedAt) ? receivedAt : Date.now(),
-        isOfficial: true,
-        windows
-      };
+      return fields;
     } catch {
       return null;
     }
+  }
+
+  function labelFor(bytes, field) {
+    if (field.wire !== 2 || field.end - field.start !== 2) return null;
+    if (bytes[field.start] === 0x35 && bytes[field.start + 1] === 0x68) return "5h";
+    if (bytes[field.start] === 0x37 && bytes[field.start + 1] === 0x64) return "7d";
+    return null;
+  }
+
+  function collectWindowNumbers(bytes, fields, nowSeconds, depth, found) {
+    for (const field of fields) {
+      if (found.utilization !== null && found.resetAt !== null) return;
+      if (field.wire === 1 && found.utilization === null) {
+        const value = new DataView(bytes.buffer, bytes.byteOffset + field.start, 8).getFloat64(0, true);
+        if (Number.isFinite(value) && value >= 0 && value <= 1.5) found.utilization = value;
+      } else if (field.wire === 0 && found.resetAt === null) {
+        const value = field.value;
+        if (Number.isFinite(value) && value > nowSeconds - 3600 && value < nowSeconds + 8 * 86400) {
+          found.resetAt = value;
+        }
+      } else if (field.wire === 2 && depth < MAX_DEPTH && field.end > field.start) {
+        const nested = parseProtoFields(bytes, field.start, field.end);
+        if (nested) collectWindowNumbers(bytes, nested, nowSeconds, depth + 1, found);
+      }
+    }
+  }
+
+  function findQuotaWindows(bytes, start, end, depth, nowSeconds, result) {
+    const fields = parseProtoFields(bytes, start, end);
+    if (!fields) return;
+    const labelField = fields.find(field => labelFor(bytes, field));
+    if (labelField) {
+      const key = labelFor(bytes, labelField);
+      if (!result[key]) {
+        const found = { utilization: null, resetAt: null };
+        collectWindowNumbers(bytes, fields.filter(field => field !== labelField), nowSeconds, depth + 1, found);
+        if (found.resetAt !== null) {
+          // proto3 omits a zero-valued double. A present window label and
+          // valid reset are sufficient evidence for a 0% reading.
+          result[key] = {
+            utilization: found.utilization === null ? 0 : found.utilization,
+            resets_at: found.resetAt,
+            status: "within_limit"
+          };
+        }
+      }
+      return;
+    }
+    if (depth >= MAX_DEPTH) return;
+    for (const field of fields) {
+      if (field.wire !== 2 || field.end <= field.start) continue;
+      findQuotaWindows(bytes, field.start, field.end, depth + 1, nowSeconds, result);
+    }
+  }
+
+  function decodeTimelinePayload(payload, receivedAt, nowMs) {
+    if (!(payload instanceof Uint8Array) || payload.length === 0) return null;
+    const nowSeconds = (Number.isFinite(nowMs) ? nowMs : Date.now()) / 1000;
+    const windows = {};
+    findQuotaWindows(payload, 0, payload.length, 0, nowSeconds, windows);
+    if (!Object.keys(windows).length) return null;
+    return {
+      kind: "message-limit",
+      source: "streamtimeline",
+      receivedAt: Number.isFinite(receivedAt) ? receivedAt : Date.now(),
+      isOfficial: true,
+      windows
+    };
   }
 
   function createConnectFrameParser(onFrame, options) {
@@ -228,7 +214,7 @@
   return Object.freeze({
     parseSseJsonLine,
     createSseParser,
-    decodeProtoFields,
+    parseProtoFields,
     decodeTimelinePayload,
     createConnectFrameParser
   });
