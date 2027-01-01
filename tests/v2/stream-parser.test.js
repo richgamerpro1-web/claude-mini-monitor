@@ -9,9 +9,7 @@ function vi(n) {
   out.push(v);
   return Uint8Array.from(out);
 }
-function fieldVarint(field, value) {
-  return concat(vi(field * 8), vi(value));
-}
+function fieldVarint(field, value) { return concat(vi(field * 8), vi(value)); }
 function fieldBytes(field, value) {
   const bytes = value instanceof Uint8Array ? value : new TextEncoder().encode(value);
   return concat(vi(field * 8 + 2), concat(vi(bytes.length), bytes));
@@ -30,6 +28,15 @@ function connectFrame(flags, payload) {
   const len = payload.length;
   return concat(Uint8Array.of(flags, (len >>> 24) & 255, (len >>> 16) & 255, (len >>> 8) & 255, len & 255), payload);
 }
+function quotaWindow(label, resetSeconds, utilization, fields = {}) {
+  let bytes = fieldBytes(fields.labelField || 3, label);
+  bytes = concat(bytes, fieldVarint(fields.resetField || 21, resetSeconds));
+  if (utilization !== undefined) bytes = concat(bytes, fieldDouble(fields.utilField || 8, utilization));
+  return bytes;
+}
+function wrap(field, payload) { return fieldBytes(field, payload); }
+const nowMs = Date.now();
+const resetSeconds = Math.floor(nowMs / 1000) + 3600;
 
 test("SSE parser handles chunk boundaries and dispatches message_limit", () => {
   const seen = [];
@@ -84,48 +91,40 @@ test("Connect parser rejects oversized frames", () => {
   assert.throws(() => p.push(Uint8Array.of(0, 0, 0, 0, 5)), /limit/);
 });
 
-test("protobuf decoder rejects malformed and truncated payloads", () => {
-  assert.throws(() => stream.decodeProtoFields(Uint8Array.of(0)), /field/);
-  assert.throws(() => stream.decodeProtoFields(Uint8Array.of(10, 5, 1)), /truncated/);
+test("protobuf field parser rejects malformed and truncated payloads", () => {
+  assert.equal(stream.parseProtoFields(Uint8Array.of(0)), null);
+  assert.equal(stream.parseProtoFields(Uint8Array.of(10, 5, 1)), null);
 });
 
-test("timeline parser decodes quota windows from documented observed schema", () => {
-  const timestamp = fieldVarint(1, 1790000000);
-  const window5 = concat(fieldVarint(1, 1), concat(fieldBytes(2, timestamp), fieldDouble(3, 0.42)));
-  const window7 = concat(fieldVarint(1, 1), concat(fieldBytes(2, timestamp), fieldDouble(3, 0.7)));
-  const entry5 = concat(fieldBytes(1, "5h"), fieldBytes(2, window5));
-  const entry7 = concat(fieldBytes(1, "7d"), fieldBytes(2, window7));
-  const limit = concat(fieldBytes(13, entry5), fieldBytes(13, entry7));
-  const event = fieldBytes(4, limit);
-  const payload = fieldBytes(1, event);
-  const result = stream.decodeTimelinePayload(payload, 12345);
+test("StreamTimeline finds both windows without relying on protobuf field numbers", () => {
+  const five = quotaWindow("5h", resetSeconds, 0.42, { labelField: 5, resetField: 17, utilField: 9 });
+  const seven = quotaWindow("7d", resetSeconds + 3600, 0.7, { labelField: 2, resetField: 31, utilField: 7 });
+  const payload = wrap(29, wrap(6, concat(wrap(11, five), wrap(4, seven))));
+  const result = stream.decodeTimelinePayload(payload, 12345, nowMs);
   assert.equal(result.kind, "message-limit");
   assert.equal(result.isOfficial, true);
   assert.equal(result.receivedAt, 12345);
   assert.equal(result.windows["5h"].utilization, 0.42);
   assert.equal(result.windows["7d"].utilization, 0.7);
-  assert.equal(result.windows["5h"].resets_at, 1790000000000);
+  assert.equal(result.windows["5h"].resets_at, resetSeconds);
+  assert.equal(result.windows["7d"].resets_at, resetSeconds + 3600);
 });
 
-test("timeline parser decodes conversation status for per-reply end detection", () => {
-  const conversation = concat(fieldBytes(1, "conversation-abc"), fieldVarint(3, 4));
-  const update = fieldBytes(2, conversation);
-  const event = fieldBytes(1, update);
-  const payload = fieldBytes(1, event);
-  const result = stream.decodeTimelinePayload(payload);
-  assert.equal(result.kind, "conversation-status");
-  assert.equal(result.conversationId, "conversation-abc");
-  assert.equal(result.phase, "ended");
+test("StreamTimeline recognises 0 percent when proto3 omits zero double", () => {
+  const zeroWindow = quotaWindow("5h", resetSeconds, undefined);
+  const result = stream.decodeTimelinePayload(wrap(18, zeroWindow), 111, nowMs);
+  assert.equal(result.windows["5h"].utilization, 0);
+  assert.equal(result.windows["5h"].resets_at, resetSeconds);
 });
 
-test("timeline parser marks busy status without calling it ended", () => {
-  const conversation = concat(fieldBytes(1, "c1"), fieldVarint(3, 2));
-  const payload = fieldBytes(1, fieldBytes(1, fieldBytes(2, conversation)));
-  const result = stream.decodeTimelinePayload(payload);
-  assert.equal(result.phase, "busy");
-});
-
-test("timeline parser rejects empty or unrelated protobuf messages", () => {
+test("StreamTimeline rejects stale reset numbers and unknown messages", () => {
+  const stale = quotaWindow("7d", Math.floor(nowMs / 1000) - 10 * 86400, 0.5);
+  assert.equal(stream.decodeTimelinePayload(wrap(2, stale), 1, nowMs), null);
   assert.equal(stream.decodeTimelinePayload(new Uint8Array(0)), null);
-  assert.equal(stream.decodeTimelinePayload(fieldVarint(2, 1)), null);
+  assert.equal(stream.decodeTimelinePayload(fieldVarint(2, 1), 1, nowMs), null);
+});
+
+test("StreamTimeline ignores arbitrary conversation-like fields without quota labels", () => {
+  const unrelated = concat(fieldBytes(1, "conversation-abc"), fieldVarint(3, 4));
+  assert.equal(stream.decodeTimelinePayload(wrap(1, unrelated), 1, nowMs), null);
 });
