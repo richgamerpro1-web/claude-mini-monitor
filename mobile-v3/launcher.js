@@ -56,7 +56,7 @@
       await load("mobile-v3/monitor.js");
       if (!window.__CMU_MOBILE_V3_APP) throw new Error("Dashboard tidak berhasil dibuat.");
       window.__CMU_MOBILE_V3_LAUNCHING = false;
-      say("dashboard aktif · " + window.__CMU_MOBILE_V3_APP.version);
+      box.remove();
     } catch (error) {
       window.__CMU_MOBILE_V3_LAUNCHING = false;
       say("GAGAL: " + error.message);
