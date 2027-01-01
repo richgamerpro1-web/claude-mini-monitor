@@ -93,3 +93,27 @@ Untuk jaminan pemasangan sebelum skrip Claude, diperlukan mekanisme document_sta
 - Bookmarklet bundle berisi tujuh modul V2 dan diuji parse/syntax melalui V8: PASS.
 - GitHub Actions run `53134224304`: SUCCESS untuk commit `6cdc18bb78a735da873241cc8aa458e10fff6155`.
 - Uji pada browser Android milik pengguna belum dilakukan ulang. Jangan klaim panel atau kuota sudah berhasil sampai tes perangkat selesai.
+
+## Implementasi baru Mobile V3 — 1 Januari 2027
+
+V3 dibuat sebagai program baru di mobile-v3/, terpisah dari V2 dan legacy. Bookmarklet utamanya: bookmarklet-mobile-v3.txt.
+
+- Pemetaan fitur: [mobile-v3/FEATURE_MAP.md](../mobile-v3/FEATURE_MAP.md)
+- Cara instalasi dan batasan sumber kuota: [mobile-v3/README.md](../mobile-v3/README.md)
+- Rencana acceptance test Android: [mobile-v3/TEST_PLAN.md](../mobile-v3/TEST_PLAN.md)
+- Status CI dan smoke test: [mobile-v3/STATUS.md](../mobile-v3/STATUS.md)
+
+Hasil otomatis terbaru:
+- 30 tes core lulus.
+- Syntax check core, monitor, dan launcher lulus.
+- Browser smoke headless Chromium viewport 390×844 lulus. Skenario menguji REST Free kosong, SSE message_limit 21%/37%, penyimpanan lintas chat, tab utama dan tombol panel.
+- Run: https://github.com/richgamerpro1-web/claude-mini-monitor/actions/runs/53137392830
+
+Belum lulus / belum dijalankan pada perangkat:
+- Belum diverifikasi pada Android Chrome fisik dan akun Claude Free pengguna.
+- Belum dibandingkan langsung dengan Settings > Usage live.
+- Weekly 7 hari pada akun Free hanya tampil bila Claude benar-benar mengirim window 7d; selain itu tetap —.
+- Auto Stop hanya menghentikan prompt otomatis milik monitor, bukan membatalkan generation Claude yang sudah berjalan.
+- Bookmarklet tetap late attach; stream persisten yang sudah dibuka sebelum bookmarklet dijalankan tidak dijamin tertangkap.
+
+Jangan menandai fitur V3 sebagai bebas crash pada Android hanya berdasarkan tes otomatis. Gunakan acceptance gates mobile-v3/TEST_PLAN.md.
