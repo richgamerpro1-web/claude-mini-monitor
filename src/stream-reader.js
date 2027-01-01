@@ -46,10 +46,11 @@
   window.__claudeUsageMonitorStream = true;
 
   const COMPLETION_PATH = /^\/api\/organizations\/([^/]+)\/chat_conversations\/[^/]+\/(?:retry_)?completion$/;
-  const TIMELINE_PATH = /^\/claudeai-rpc\/[\w.]*ConversationService\/StreamTimeline$/;
-  // Sending a message in the unified interface, and also opening or starting a
-  // chat (observed 2026-10-24). Only the URL is looked at.
-  const ACTION_PATH = /^\/claudeai-rpc\/[\w.]*ConversationService\/PerformAction$/;
+  // Match the RPC suffix rather than assuming one fixed prefix. Claude has
+  // changed the leading path between web builds.
+  const TIMELINE_PATH = /ConversationService\/StreamTimeline$/;
+  // Sending a message in the unified interface. Only the URL is looked at.
+  const ACTION_PATH = /ConversationService\/PerformAction$/;
   // The event arrives near the end of the stream, after the reply. A long reply
   // is still far below this; past it we stop reading rather than buffer forever.
   const MAX_BYTES = 8 * 1024 * 1024;
@@ -315,7 +316,13 @@
     // still carries the same payload a level or two down.
     if (type.includes('application/json')) {
       return async (response) => {
-        const found = findMessageLimit(await response.json(), 0);
+        const data = await response.json();
+        let found = findMessageLimit(data, 0);
+        // A limit refusal may nest the same message_limit object as JSON text
+        // inside error.message rather than as a normal object.
+        if (!found && typeof data?.error?.message === 'string') {
+          try { found = findMessageLimit(JSON.parse(data.error.message), 0); } catch {}
+        }
         if (found) reportMessageLimit(found, kind.orgId);
       };
     }
@@ -720,14 +727,22 @@
   }
 
   function readFrame(payload) {
-    // Quick test on raw bytes: a length-2 field holding "5h" or "7d".
-    if (!payload || !(hasLabel(payload, 0x35, 0x68) || hasLabel(payload, 0x37, 0x64))) return;
-    const found = {};
-    findWindows(payload, 0, payload.length, 0, found);
-    const rated = (w) => Boolean(w && w.utilization !== null);
-    if (!rated(found.session) && !rated(found.weekly)) return;
+    if (!payload) return;
+    // Prefer Claude's observed StreamTimeline protobuf schema: response.event=1,
+    // event.message_limit=4, message_limit.windows=13. This is stricter than
+    // guessing which nested double/time fields happen to resemble quota values.
+    let limits = readTimelineLimit(payload);
+    // Keep the previous schema-tolerant reader as a fallback for older variants.
+    if (!limits && (hasLabel(payload, 0x35, 0x68) || hasLabel(payload, 0x37, 0x64))) {
+      const found = {};
+      findWindows(payload, 0, payload.length, 0, found);
+      const rated = (w) => Boolean(w && w.utilization !== null);
+      if (rated(found.session) || rated(found.weekly)) {
+        limits = { session: toLimit(found.session), weekly: toLimit(found.weekly) };
+      }
+    }
+    if (!limits || (!limits.session && !limits.weekly)) return;
     resetReplyWatch();
-    const limits = { session: toLimit(found.session), weekly: toLimit(found.weekly) };
     const eventKey = fnv1a(payload);
     if (recentKeys.includes(eventKey)) { sawReply = false; return; }
     recentKeys.push(eventKey);
@@ -737,6 +752,92 @@
     if (reply) sentAt = 0;
     const accepted = post(limits, null, eventKey, reply);
     if (accepted && reply) evidenceQuota('timeline','StreamTimeline message_limit frame');
+  }
+
+  const timelineUtf8 = new TextDecoder();
+
+  function readTimelineLimit(payload) {
+    try {
+      const outer = protoFields(payload);
+      const eventBytes = outer[1]?.[0];
+      if (!(eventBytes instanceof Uint8Array)) return null;
+      const event = protoFields(eventBytes);
+      const limitBytes = event[4]?.[0];
+      if (!(limitBytes instanceof Uint8Array)) return null;
+      const windows = {};
+      const entries = protoFields(limitBytes)[13] || [];
+      for (const entryBytes of entries) {
+        if (!(entryBytes instanceof Uint8Array)) continue;
+        const entry = protoFields(entryBytes);
+        const keyBytes = entry[1]?.[0];
+        const windowBytes = entry[2]?.[0];
+        if (!(keyBytes instanceof Uint8Array) || !(windowBytes instanceof Uint8Array)) continue;
+        const key = timelineUtf8.decode(keyBytes);
+        if (key !== '5h' && key !== '7d') continue;
+        const window = protoFields(windowBytes);
+        const resetBytes = window[2]?.[0];
+        const reset = resetBytes instanceof Uint8Array ? protoFields(resetBytes)[1]?.[0] : null;
+        const rawUtilization = window[3]?.[0];
+        if (typeof reset !== 'number' || !Number.isFinite(reset)) continue;
+        const utilization = typeof rawUtilization === 'number' && Number.isFinite(rawUtilization)
+          ? rawUtilization
+          : 0;
+        windows[key] = {
+          status: window[1]?.[0] === 3 ? 'exceeded_limit' : 'within_limit',
+          resets_at: reset,
+          utilization,
+        };
+      }
+      if (!windows['5h'] && !windows['7d']) return null;
+      return {
+        session: toWindow(windows['5h']),
+        weekly: toWindow(windows['7d']),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  // Decode one protobuf message level. Field numbers are used only for the
+  // known StreamTimeline envelope documented by the public reference project.
+  function protoFields(bytes) {
+    const out = {};
+    let pos = 0;
+    const readVarint = () => {
+      let value = 0;
+      for (let shift = 0; ; shift += 7) {
+        if (pos >= bytes.length || shift > 63) throw new Error('bad varint');
+        const byte = bytes[pos++];
+        value += (byte & 0x7f) * 2 ** shift;
+        if (byte < 0x80) return value;
+      }
+    };
+    while (pos < bytes.length) {
+      const tag = readVarint();
+      const wire = tag % 8;
+      let value;
+      if (wire === 0) {
+        value = readVarint();
+      } else if (wire === 1) {
+        if (pos + 8 > bytes.length) throw new Error('truncated fixed64');
+        value = new DataView(bytes.buffer, bytes.byteOffset + pos, 8).getFloat64(0, true);
+        pos += 8;
+      } else if (wire === 2) {
+        const length = readVarint();
+        if (length < 0 || pos + length > bytes.length) throw new Error('truncated bytes');
+        value = bytes.subarray(pos, pos + length);
+        pos += length;
+      } else if (wire === 5) {
+        if (pos + 4 > bytes.length) throw new Error('truncated fixed32');
+        pos += 4;
+        continue;
+      } else {
+        throw new Error('bad wire type');
+      }
+      const fieldNumber = Math.floor(tag / 8);
+      (out[fieldNumber] ||= []).push(value);
+    }
+    return out;
   }
 
   // proto3 leaves a 0.0 double out of the frame: a window with its reset but
