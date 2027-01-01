@@ -62,11 +62,14 @@ Jalankan:
 node --check mobile-v3/core.js
 node --check mobile-v3/monitor.js
 node --test mobile-v3/tests/*.test.js
+npm install --no-save --package-lock=false playwright
+npx playwright install --with-deps chromium
+node mobile-v3/tests/browser-smoke.mjs
 ```
 
 GitHub Actions workflow: `.github/workflows/mobile-v3.yml`.
 
-Tes unit memverifikasi normalisasi, payload protobuf, Connect frame, penyimpanan rolling, threshold, dan estimasi. Tes tersebut bukan bukti integrasi live dengan sesi Claude pengguna atau UI Chrome Android. Uji perangkat nyata tetap wajib.
+Tes unit memverifikasi normalisasi, payload protobuf, Connect frame, penyimpanan rolling, threshold, dan estimasi. Browser smoke test menjalankan panel pada viewport 390×844, memalsukan endpoint Free yang kosong dan event SSE resmi, lalu mengecek penyimpanan lintas chat, tab, dan kontrol panel. Keduanya tetap bukan bukti integrasi live pada akun Claude pengguna atau Chrome Android fisik. Uji perangkat nyata tetap wajib.
 
 ## Referensi penelitian
 
