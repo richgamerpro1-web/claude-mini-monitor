@@ -16,7 +16,6 @@
   const TIMELINE = /^\/claudeai-rpc\/[\w.]*ConversationService\/StreamTimeline$/;
   const ACTION = /^\/claudeai-rpc\/[\w.]*ConversationService\/PerformAction$/;
   const previousFetch = window.fetch;
-  const conversationStates = new Map();
   let requestCount = 0;
 
   function emit(type, payload) {
@@ -49,20 +48,8 @@
 
   function receiveTimelinePayload(payload) {
     const decoded = api.stream.decodeTimelinePayload(payload);
-    if (!decoded) return;
-    if (decoded.kind === "message-limit") {
-      receiveLimit({ windows: decoded.windows }, "streamtimeline");
-      return;
-    }
-    if (decoded.kind === "conversation-status" && decoded.conversationId) {
-      const previous = conversationStates.get(decoded.conversationId) || "unknown";
-      conversationStates.set(decoded.conversationId, decoded.phase);
-      if (decoded.phase === "busy" && previous !== "busy") {
-        emit("reply-start", { conversationId: decoded.conversationId, at: Date.now(), source: "streamtimeline-status" });
-      } else if (decoded.phase === "ended" && previous === "busy") {
-        emit("reply-end", { conversationId: decoded.conversationId, at: Date.now(), source: "streamtimeline-status" });
-      }
-    }
+    if (!decoded || decoded.kind !== "message-limit") return;
+    receiveLimit({ windows: decoded.windows }, "streamtimeline");
   }
 
   async function gunzip(bytes) {
