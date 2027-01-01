@@ -73,6 +73,19 @@ test("empty REST response does not become zero quota", () => {
   assert.equal(C.normalizeUsageRest(null), null);
 });
 
+test("valid quota percentage survives when reset timestamp is absent", () => {
+  const data = C.normalizeUsageRest({ five_hour: { utilization: 21 }, seven_day: null }, Date.now());
+  assert.equal(data.fiveHour.percent, 21);
+  assert.equal(data.fiveHour.resetAt, null);
+  assert.equal(C.cleanExpired(data, Date.now()), data);
+});
+
+test("cleanExpired preserves snapshot identity when nothing expired", () => {
+  const now = Date.now();
+  const snapshot = { fiveHour: { percent: 14, resetAt: now + 3600000 }, weekly: null };
+  assert.equal(C.cleanExpired(snapshot, now), snapshot);
+});
+
 test("REST rejects invalid percentages and expired windows", () => {
   const now = Date.now();
   assert.equal(C.normalizeUsageRest({
