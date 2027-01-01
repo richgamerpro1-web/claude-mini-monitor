@@ -183,10 +183,10 @@
         resetSeconds = timestamp[1] && timestamp[1][0];
       }
       const utilization = value[3] && value[3][0];
-      if (typeof resetSeconds !== "number" || typeof utilization !== "number") continue;
+      if (typeof utilization !== "number") continue;
       windows[key] = {
         status: value[1] && value[1][0] === 3 ? "exceeded_limit" : "within_limit",
-        resets_at: resetSeconds,
+        resets_at: typeof resetSeconds === "number" ? resetSeconds : undefined,
         utilization
       };
     }
