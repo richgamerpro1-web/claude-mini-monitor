@@ -258,7 +258,7 @@ async function startTimeline(response,contentType){
  const reader=clone.body&&clone.body.getReader?clone.body.getReader():null;if(!reader)return;
  let first=false;
  const processFrame=async frame=>{if(frame.flags&2)return;let payload=frame.payload;if(frame.flags&1)payload=await gunzip(payload);timelinePayload(payload);};
- const parser=C.createTimelineFrameParser(frame=>{processFrame(frame).catch(e=>log("Frame decode gagal",e.message));},{maxFrameBytes:4*1024*1024});
+ let frameQueue=Promise.resolve();const parser=C.createTimelineFrameParser(frame=>{frameQueue=frameQueue.then(()=>processFrame(frame)).catch(e=>log("Frame decode gagal",e.message));},{maxFrameBytes:4*1024*1024});
  try{
   if(contentType.includes("text/event-stream")){
    const decoder=new TextDecoder();let carry="";
@@ -270,7 +270,7 @@ async function startTimeline(response,contentType){
   }else{
    for(;;){const r=await reader.read();if(r.done)break;if(!first){first=true;evidence("T1","StreamTimeline Connect menerima chunk");}parser.push(r.value);}
   }
-  const tail=parser.finish();if(tail.leftover)log("Timeline frame tidak lengkap",tail.leftover+" byte");
+  const tail=parser.finish();await frameQueue;if(tail.leftover)log("Timeline frame tidak lengkap",tail.leftover+" byte");
   log("Transport timeline berakhir","tidak dianggap sebagai akhir balasan");
  }catch(e){log("Timeline reader error",e.message);}
 }
@@ -329,7 +329,7 @@ function textOf(node){const n=node.querySelector('.standard-markdown,.progressiv
 function messageKey(node,r,i,text){
  const id=node.getAttribute("data-message-id")||node.getAttribute("data-id")||node.id;if(id)return conversationId+"|"+r+"|id:"+id;
  const row=node.closest('[data-testid="transcript-row"][data-index]');if(row)return conversationId+"|"+r+"|row:"+row.dataset.index+":"+hash(text);
- return conversationId+"|"+r+"|"+i+":"+hash(text);
+ return conversationId+"|"+r+"|idx:"+i;
 }
 function captureMessages(seed){
  const list=roots();
@@ -385,13 +385,13 @@ panel.addEventListener("click",event=>{
 const head=panel.querySelector(".m3-head");
 head.addEventListener("pointerdown",e=>{if(e.target.closest("button")||maxed)return;const r=panel.getBoundingClientRect();drag={x:e.clientX-r.left,y:e.clientY-r.top};try{head.setPointerCapture(e.pointerId);}catch{}});
 head.addEventListener("pointermove",e=>{if(!drag)return;const x=Math.max(0,Math.min(innerWidth-panel.offsetWidth,e.clientX-drag.x)),y=Math.max(0,Math.min(innerHeight-60,e.clientY-drag.y));panel.style.left=x+"px";panel.style.top=y+"px";panel.style.right="auto";panel.style.bottom="auto";});
-const stopDrag=()=>{if(!drag)return;drag=null;const r=panel.getBoundingClientRect();jsonWrite("cmu_mobile_v3_position",{left:r.left,top:r.top});};
+const stopDrag=()=>{if(!drag)return;drag=null;const r=panel.getBoundingClientRect();jsonWrite("cmu_mobile_v3_position",{left:r.left,top:r.top,width:r.width,height:r.height});};
 head.addEventListener("pointerup",stopDrag);head.addEventListener("pointercancel",stopDrag);
 document.addEventListener("input",inputHandler,true);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshUsage();});
 window.addEventListener("pagehide",persist);
-const savedPos=jsonRead("cmu_mobile_v3_position",null);if(savedPos&&Number.isFinite(savedPos.left)&&Number.isFinite(savedPos.top)){panel.style.left=Math.max(0,Math.min(innerWidth-180,savedPos.left))+"px";panel.style.top=Math.max(0,Math.min(innerHeight-60,savedPos.top))+"px";panel.style.right="auto";panel.style.bottom="auto";}
-installBridge();captureMessages(true);
+const savedPos=jsonRead("cmu_mobile_v3_position",null);if(savedPos&&Number.isFinite(savedPos.left)&&Number.isFinite(savedPos.top)){panel.style.left=Math.max(0,Math.min(innerWidth-180,savedPos.left))+"px";panel.style.top=Math.max(0,Math.min(innerHeight-60,savedPos.top))+"px";panel.style.right="auto";panel.style.bottom="auto";if(Number.isFinite(savedPos.width))panel.style.width=Math.max(280,Math.min(innerWidth-12,savedPos.width))+"px";if(Number.isFinite(savedPos.height))panel.style.height=Math.max(150,Math.min(innerHeight*.82,savedPos.height))+"px";}
+installBridge();setTimeout(()=>captureMessages(true),1400);
 const cOrg=cookieOrg();if(cOrg)loadOrg(cOrg);
 discoverOrg().then(()=>refreshUsage());
 routeTimer=setInterval(routeCheck,3000);
