@@ -104,14 +104,15 @@ try {
   assert.equal(await page.evaluate(() => location.hostname), "claude.ai");
 
   // The Free-plan usage endpoint is empty; official percentages must come from SSE.
-  await page.evaluate(() => fetch(
-    "/api/organizations/org_test123/chat_conversations/conversation12345/completion",
-    { method: "POST" }
-  ));
+  await page.waitForTimeout(1600);
+  await page.evaluate(async () => {
+    await fetch("/api/organizations/org_test123/chat_conversations/conversation12345/completion", { method: "POST" });
+    return true;
+  });
   await page.waitForFunction(() => {
     const panel = document.querySelector("#cmu-mobile-v3-panel");
     return panel && panel.innerText.includes("21%") && panel.innerText.includes("37%");
-  }, { timeout: 10000 });
+  }, null, { timeout: 10000 });
 
   // T0, T1, T2 and T3 must be recorded from the simulated reply.
   await page.locator('#cmu-mobile-v3-panel [data-view="evidence"]').click();
