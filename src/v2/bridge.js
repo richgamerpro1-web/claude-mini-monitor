@@ -78,7 +78,8 @@
 
   async function processConnectFrame(frame) {
     if (frame.kind === "transport-end") {
-      emit("transport-end", { at: Date.now(), source: "connect-trailer" });
+      // The enclosing reader emits one transport-end event after draining.
+      // A Connect trailer is not the end of a conversation reply.
       return;
     }
     let payload = frame.payload;
