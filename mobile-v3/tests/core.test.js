@@ -261,7 +261,7 @@ test("threshold alerts fire once per reset window and threshold", () => {
   assert.equal(second.alerts.length, 0);
 });
 
-test("threshold notifications can use snapshot timestamps when reset is unavailable", () => {
+test("threshold alerts with unknown reset deduplicate and re-arm after dropping below", () => {
   const now = Date.now();
   const snapshot = {
     fiveHour: { percent: 82, resetAt: null },
@@ -270,8 +270,18 @@ test("threshold notifications can use snapshot timestamps when reset is unavaila
   };
   const first = C.thresholdAlerts(snapshot, C.thresholdDefaults(), [], now);
   assert.deepEqual(first.alerts.map(x => x.threshold), ["medium", "danger"]);
-  const second = C.thresholdAlerts(snapshot, C.thresholdDefaults(), first.fired, now);
+
+  const refreshed = { ...snapshot, receivedAt: now + 1000 };
+  const second = C.thresholdAlerts(refreshed, C.thresholdDefaults(), first.fired, now + 1000);
   assert.equal(second.alerts.length, 0);
+
+  const below = { fiveHour: { percent: 40, resetAt: null }, weekly: null, receivedAt: now + 2000 };
+  const cleared = C.thresholdAlerts(below, C.thresholdDefaults(), second.fired, now + 2000);
+  assert.equal(cleared.alerts.length, 0);
+
+  const crossedAgain = { fiveHour: { percent: 82, resetAt: null }, weekly: null, receivedAt: now + 3000 };
+  const again = C.thresholdAlerts(crossedAgain, C.thresholdDefaults(), cleared.fired, now + 3000);
+  assert.deepEqual(again.alerts.map(x => x.threshold), ["medium", "danger"]);
 });
 
 test("thresholds can fire again in a new reset window", () => {
