@@ -7,7 +7,7 @@ if(!C){alert("Monitor V3: core.js belum dimuat.");return;}
 if(location.hostname!=="claude.ai"){alert("Buka claude.ai terlebih dahulu.");return;}
 const ID="cmu-mobile-v3-panel", FAB="cmu-mobile-v3-fab", STYLE="cmu-mobile-v3-style";
 const PREFIX="cmu_mobile_v3_org_", SETTINGS_KEY="cmu_mobile_v3_settings";
-const nativeFetch=window.fetch.bind(window), ORIGIN=location.origin, VERSION="3.1.0-mobile";
+const nativeFetch=window.fetch.bind(window), ORIGIN=location.origin, VERSION="3.2.0-mobile";
 const POLL=60000, DAY=C.DAY_MS, MAXLOG=60, MAXHISTORY=180, ESTIMATE_DISPLAY_SCALE=10000;
 if(window.__CMU_MOBILE_V3_APP&&document.getElementById(ID)){window.__CMU_MOBILE_V3_APP.open();return;}
 document.getElementById(ID)?.remove();document.getElementById(FAB)?.remove();document.getElementById(STYLE)?.remove();
@@ -70,7 +70,8 @@ style.textContent=
 "#"+ID+"[data-minimized=true] .m3-body{display:none}"+
 "#"+ID+"[data-compact=true] .m3-tabs,#"+ID+"[data-compact=true] .m3-estimates,#"+ID+"[data-compact=true] .m3-details{display:none}"+
 "#"+ID+"[data-maximized=true]{left:3vw!important;top:4vh!important;right:auto!important;bottom:auto!important;width:94vw!important;height:90vh!important;max-height:90vh!important;resize:none}"+
-"@media(max-width:420px){#"+ID+" .m3-grid{grid-template-columns:minmax(0,1fr)}#"+ID+" .m3-number{font-size:27px}#"+ID+" .m3-head{padding:9px 10px}#"+ID+" .m3-body{padding:9px;gap:8px}#"+ID+" .m3-controls{justify-content:space-between}#"+ID+" .m3-controls button{flex:1 1 0;min-width:0}}"+
+"#"+ID+" .m3-mini-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#"+ID+" .m3-mini-card{padding:8px;border-radius:9px}#"+ID+" .m3-mini-card .m3-number{font-size:19px;margin:2px 0}#"+ID+" .m3-mini-card .m3-track{height:5px;margin-top:5px}"+
+"@media(max-width:420px){#"+ID+" .m3-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#"+ID+" .m3-number{font-size:20px}#"+ID+" .m3-head{padding:9px 10px}#"+ID+" .m3-body{padding:9px;gap:8px}#"+ID+" .m3-controls{justify-content:space-between}#"+ID+" .m3-controls button{flex:1 1 0;min-width:0}}"+
 "#"+FAB+"{position:fixed;z-index:2147483646;right:12px;bottom:88px;background:#203047;color:#fff;border:1px solid #8aa7cc;border-radius:999px;padding:10px 13px;font:12px system-ui;box-shadow:0 5px 18px #0008}";
 document.head.appendChild(style);
 const panel=document.createElement("section");
@@ -101,34 +102,20 @@ function closePanel(){panel.style.display="none";fab.hidden=false;hidden=true;}
 function toast(s){status(s);log("Info",s);}
 function barClass(n){return n>=90?"danger":n>=50?"warn":"";}
 function card(title,name,data){
- if(!data){const msg=name==="weekly"?"Claude tidak mengirim data mingguan untuk akun/sesi ini.":"Menunggu metadata resmi dari Claude.";return '<section class="m3-card"><div class="m3-label">'+title+'</div><div class="m3-number">—</div><div class="m3-sub">'+msg+'</div><div class="m3-track"><div class="m3-fill" style="width:0%"></div></div></section>';}
+ if(!data)return '<section class="m3-card m3-mini-card"><div class="m3-label">'+title+'</div><div class="m3-number">—</div><div class="m3-track"><div class="m3-fill" style="width:0%"></div></div></section>';
  const n=Math.max(0,Math.min(100,data.percent));
- return '<section class="m3-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+percent(n)+'</div><div class="m3-track"><div class="m3-fill '+barClass(n)+'" style="width:'+n+'%"></div></div><div class="m3-sub">'+(data.status==="exceeded_limit"?"Batas tercapai":"Terpakai menurut server")+'</div><div class="m3-sub" data-reset="'+name+'">'+(Number.isFinite(data.resetAt)?countdown(data.resetAt-Date.now()):"Reset belum diberikan server")+'</div></section>';
+ return '<section class="m3-card m3-mini-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+percent(n)+'</div><div class="m3-track"><div class="m3-fill '+barClass(n)+'" style="width:'+n+'%"></div></div></section>';
 }
 function estimateBar(title,stats){
  const raw=stats&&Number.isFinite(stats.estimatedTokens)?stats.estimatedTokens:0;
  const p=Math.max(0,Math.min(100,Math.round(raw/ESTIMATE_DISPLAY_SCALE*100)));
- return '<section class="m3-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+p+'%</div>'+
-  '<div class="m3-track"><div class="m3-fill warn" style="width:'+p+'%"></div></div>'+
-  '<div class="m3-sub">≈ '+raw.toLocaleString("id-ID")+' token · '+(stats?.messages||0)+' pesan terpantau</div>'+
-  '<div class="m3-sub">Skala visual 10.000 token, bukan batas atau kuota Claude.</div></section>';
+ return '<section class="m3-card m3-mini-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+p+'%</div><div class="m3-track"><div class="m3-fill warn" style="width:'+p+'%"></div></div></section>';
 }
 function renderSummary(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
  const snapshot=C.cleanExpired(state.snapshot,Date.now());if(snapshot!==state.snapshot){state.snapshot=snapshot;persist();}
- const e5=C.estimateWindow(state.estimates,C.FIVE_HOURS_MS,Date.now()),e7=C.estimateWindow(state.estimates,7*DAY,Date.now()),ea=C.estimateWindow(state.estimates,Number.MAX_SAFE_INTEGER,Date.now());
- const source=state.snapshot?(state.snapshot.source==="usage-api"?"Endpoint usage Claude":"Event message_limit Claude"):restStatus;
- const age=state.snapshot?Math.max(0,Date.now()-(state.snapshot.receivedAt||Date.now())):null;
- const freshness=age===null?"Belum ada snapshot resmi":age<120000?"Data resmi baru diterima":"Data resmi terakhir "+Math.floor(age/60000)+" menit lalu";
- target.innerHTML='<div class="m3-grid">'+
-  card("Kuota resmi · 5 jam","fiveHour",snapshot&&snapshot.fiveHour)+
-  card("Kuota resmi · 7 hari","weekly",snapshot&&snapshot.weekly)+
-  estimateBar("Estimasi teks · 5 jam",e5)+
-  estimateBar("Estimasi teks · 7 hari",e7)+
- '</div>'+
- '<section class="m3-card m3-details"><div class="m3-label">Sumber data</div><strong>'+esc(source)+'</strong><div class="m3-sub">'+esc(freshness)+' · '+(state.snapshot?fmtDate(state.snapshot.receivedAt):"belum tersedia")+'</div><div class="m3-sub">Akun/org: '+esc(orgId||"belum terdeteksi")+'</div><div class="m3-actions"><button data-action="refresh">Refresh kuota</button><button data-action="open-usage">Settings Usage</button></div></section>'+
- '<section class="m3-card m3-estimates"><div class="m3-label">Total estimasi yang tersimpan</div><div class="m3-number">'+ea.estimatedTokens.toLocaleString("id-ID")+' token</div><div class="m3-sub">'+ea.messages+' pesan · '+ea.chars.toLocaleString("id-ID")+' karakter terpantau. Bukan angka resmi Claude.</div><div class="m3-sub">Draft: '+state.draftChars+' karakter · belum dihitung sebagai pesan.</div></section>'+
- '<div class="m3-note">Bar kuota resmi memakai persentase terbaru yang benar-benar dikirim Claude. Bar estimasi memakai skala visual 10.000 token untuk merapikan tampilan, bukan batas penggunaan Claude. Sampel berulang tidak dibuat menjadi bar terpisah.</div>';
+ const e5=C.estimateWindow(state.estimates,C.FIVE_HOURS_MS,Date.now()),e7=C.estimateWindow(state.estimates,7*DAY,Date.now());
+ target.innerHTML='<div class="m3-grid m3-mini-grid">'+card("5 jam","fiveHour",snapshot&&snapshot.fiveHour)+card("7 hari","weekly",snapshot&&snapshot.weekly)+estimateBar("Estimasi 5 jam",e5)+estimateBar("Estimasi 7 hari",e7)+'</div>';
 }
 function renderHistory(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
