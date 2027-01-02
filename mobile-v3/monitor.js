@@ -7,7 +7,7 @@ if(!C){alert("Monitor V3: core.js belum dimuat.");return;}
 if(location.hostname!=="claude.ai"){alert("Buka claude.ai terlebih dahulu.");return;}
 const ID="cmu-mobile-v3-panel", FAB="cmu-mobile-v3-fab", STYLE="cmu-mobile-v3-style";
 const PREFIX="cmu_mobile_v3_org_", SETTINGS_KEY="cmu_mobile_v3_settings";
-const nativeFetch=window.fetch.bind(window), ORIGIN=location.origin, VERSION="3.2.0-mobile";
+const nativeFetch=window.fetch.bind(window), ORIGIN=location.origin, VERSION="3.2.1-mobile";
 const POLL=60000, DAY=C.DAY_MS, MAXLOG=60, MAXHISTORY=180;
 if(window.__CMU_MOBILE_V3_APP&&document.getElementById(ID)){window.__CMU_MOBILE_V3_APP.open();return;}
 document.getElementById(ID)?.remove();document.getElementById(FAB)?.remove();document.getElementById(STYLE)?.remove();
@@ -226,8 +226,10 @@ function applySnapshot(s){
   if(!latest||!fresh)continue;
   const anchor=state.estimateAnchors[key];
   const resetChanged=!!(anchor&&Number.isFinite(latest.resetAt)&&Number.isFinite(anchor.resetAt)&&latest.resetAt!==anchor.resetAt);
-  const percentChanged=!prior||Math.abs(Number(latest.percent)-Number(prior.percent))>=0.05;
-  if(!anchor||resetChanged||percentChanged){
+  // Keep the estimate baseline stable while Claude's percentage changes.
+  // Re-anchoring on every reply would erase the text counted for that reply.
+  // Only a genuinely new reset window starts a new estimate baseline.
+  if(!anchor||resetChanged){
    state.estimateAnchors[key]=makeEstimateAnchor(latest,Number.isFinite(s.receivedAt)?s.receivedAt:now,state.estimates);
   }
  }
