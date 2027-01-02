@@ -108,15 +108,17 @@ function safeCookie(name){try{const m=document.cookie.match(new RegExp("(?:^|;\\
 function log(label,detail){state.log.unshift({at:Date.now(),label:String(label||""),detail:String(detail||"")});state.log=state.log.slice(0,MAXLOG);if(view==="evidence")renderEvidence();}
 function evidence(k,detail){if(!(k in state.evidence))return;state.evidence[k]={at:Date.now(),detail:String(detail||"")};log(k,detail);persist();}
 function persist(){if(!orgId)return;jsonWrite(keyForOrg(orgId),{snapshot:state.snapshot,history:state.history.slice(-MAXHISTORY),estimates:state.estimates.slice(-1200),estimateAnchors:state.estimateAnchors,fired:state.fired.slice(-100),evidence:state.evidence,log:state.log.slice(0,MAXLOG)});}
-function makeEstimateAnchor(windowData,at){
+function makeEstimateAnchor(windowData,at,events){
  if(!windowData||!Number.isFinite(windowData.percent))return null;
- return {basePercent:Math.max(0,Math.min(100,Number(windowData.percent))),at:Number.isFinite(at)?at:Date.now(),resetAt:Number.isFinite(windowData.resetAt)?windowData.resetAt:null};
+ const eventChars={};
+ for(const item of events||[])if(item&&typeof item.key==="string")eventChars[item.key]=Math.max(0,Number(item.chars)||0);
+ return {basePercent:Math.max(0,Math.min(100,Number(windowData.percent))),at:Number.isFinite(at)?at:Date.now(),resetAt:Number.isFinite(windowData.resetAt)?windowData.resetAt:null,eventChars};
 }
 function ensureEstimateAnchors(){
  if(!state.estimateAnchors||typeof state.estimateAnchors!=="object")state.estimateAnchors={fiveHour:null,weekly:null};
  for(const key of ["fiveHour","weekly"]){
   if(!state.estimateAnchors[key]&&state.snapshot&&state.snapshot[key]){
-   state.estimateAnchors[key]=makeEstimateAnchor(state.snapshot[key],state.snapshot.receivedAt);
+   state.estimateAnchors[key]=makeEstimateAnchor(state.snapshot[key],state.snapshot.receivedAt,state.estimates);
   }
  }
 }
@@ -143,7 +145,7 @@ function renderSummary(){
  const snapshot=C.cleanExpired(state.snapshot,Date.now());if(snapshot!==state.snapshot){state.snapshot=snapshot;persist();}
  ensureEstimateAnchors();
  const now=Date.now(),a5=state.estimateAnchors.fiveHour,a7=state.estimateAnchors.weekly;
- const e5=C.estimateWindow(state.estimates,C.FIVE_HOURS_MS,now,a5&&a5.at),e7=C.estimateWindow(state.estimates,7*DAY,now,a7&&a7.at);
+ const e5=C.estimateWindow(state.estimates,C.FIVE_HOURS_MS,now,a5),e7=C.estimateWindow(state.estimates,7*DAY,now,a7);
  target.innerHTML='<div class="m3-grid m3-mini-grid">'+card("5 jam","fiveHour",snapshot&&snapshot.fiveHour)+card("7 hari","weekly",snapshot&&snapshot.weekly)+estimateBar("Estimasi 5 jam",a5,e5)+estimateBar("Estimasi 7 hari",a7,e7)+'</div>';
 }
 function renderHistory(){
@@ -159,8 +161,8 @@ function renderChart(){
  const snapshot=C.cleanExpired(state.snapshot,Date.now());if(snapshot!==state.snapshot){state.snapshot=snapshot;persist();}
  ensureEstimateAnchors();
  const now=Date.now(),a5=state.estimateAnchors.fiveHour,a7=state.estimateAnchors.weekly;
- const e5=C.estimateWindow(state.estimates,C.FIVE_HOURS_MS,now,a5&&a5.at);
- const e7=C.estimateWindow(state.estimates,7*DAY,now,a7&&a7.at);
+ const e5=C.estimateWindow(state.estimates,C.FIVE_HOURS_MS,now,a5);
+ const e7=C.estimateWindow(state.estimates,7*DAY,now,a7);
  target.innerHTML='<div class="m3-grid">'+
   card("Kuota resmi · 5 jam","fiveHour",snapshot&&snapshot.fiveHour)+
   card("Kuota resmi · 7 hari","weekly",snapshot&&snapshot.weekly)+
@@ -223,7 +225,7 @@ function applySnapshot(s){
   const resetChanged=!!(anchor&&Number.isFinite(latest.resetAt)&&Number.isFinite(anchor.resetAt)&&latest.resetAt!==anchor.resetAt);
   const percentChanged=!prior||Math.abs(Number(latest.percent)-Number(prior.percent))>=0.05;
   if(!anchor||resetChanged||percentChanged){
-   state.estimateAnchors[key]=makeEstimateAnchor(latest,Number.isFinite(s.receivedAt)?s.receivedAt:now);
+   state.estimateAnchors[key]=makeEstimateAnchor(latest,Number.isFinite(s.receivedAt)?s.receivedAt:now,state.estimates);
   }
  }
  state.snapshot=merged;historyAdd(merged);state.evidence.T2={at:now,detail:s.source+" · kuota resmi"};
