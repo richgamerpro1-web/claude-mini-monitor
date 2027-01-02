@@ -431,7 +431,7 @@ function toolActivityNodes(){
   const txt=activityText(node);
   if(!txt||txt.length>6000)return false;
   // Prefer the most specific visible row when wrappers repeat the same text.
-  return !all.some(other=>other!==node&&node.contains(other)&&activityText(other).length>=Math.max(12,txt.length*0.8));
+  return !all.some(other=>other!==node&&node.contains(other)&&activityText(other).length>=12);
  });
 }
 function captureMessages(seed){
