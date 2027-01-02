@@ -5,8 +5,13 @@
     alert("Buka claude.ai terlebih dahulu.");
     return;
   }
+  const APP_VERSION = "3.3.0-mobile";
   if (window.__CMU_MOBILE_V3_APP) {
-    window.__CMU_MOBILE_V3_APP.open();
+    if (window.__CMU_MOBILE_V3_APP.version === APP_VERSION) {
+      window.__CMU_MOBILE_V3_APP.open();
+      return;
+    }
+    alert("Monitor versi lama masih aktif. Refresh tab Claude dahulu, lalu jalankan bookmarklet terbaru.");
     return;
   }
   if (document.getElementById("cmu-v2-panel") || document.getElementById("cmu-monitor-panel")) {
@@ -40,7 +45,7 @@
         script.remove();
         attempt();
       }, 12000);
-      script.src = bases[index++] + path + "?v=20270102-mobile-v3-r16";
+      script.src = bases[index++] + path + "?v=20270102-mobile-v3-r17";
       script.onload = () => { clearTimeout(timer); script.remove(); resolve(); };
       script.onerror = () => { clearTimeout(timer); script.remove(); attempt(); };
       (document.head || document.documentElement).appendChild(script);
