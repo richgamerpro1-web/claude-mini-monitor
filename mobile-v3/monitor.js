@@ -174,7 +174,7 @@ function renderChart(){
   estimateBar("Estimasi teks · 5 jam",a5,e5)+
   estimateBar("Estimasi teks · 7 hari",a7,e7)+
  '</div>'+
- '<div class="m3-note">Estimasi dimulai dari persentase resmi terakhir yang diterima. Pemakaian baru dihitung dari teks pesan yang terlihat, termasuk pembaruan saat jawaban sedang dibuat. Skala tambahannya masih perkiraan tampilan: 10.000 token dipetakan ke 100 poin persentase, bukan rumus resmi Claude. Saat persentase resmi berubah, titik awal estimasi diselaraskan ulang agar tidak menghitung pemakaian dua kali.</div>';
+ '<div class="m3-note">Estimasi dimulai dari persentase resmi terakhir yang diterima. Pemakaian baru dihitung dari teks pesan serta aktivitas tool/proses yang terlihat di halaman, termasuk perubahan saat jawaban sedang dibuat. Skala tambahannya masih perkiraan tampilan: 10.000 token dipetakan ke 100 poin persentase, bukan rumus resmi Claude. Aktivitas tersembunyi yang tidak muncul di halaman tetap tidak bisa dihitung.</div>';
 }
 function renderSettings(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
@@ -387,7 +387,7 @@ function messageKey(node,r,i,text){
  const row=node.closest('[data-testid="transcript-row"][data-index]');if(row)return conversationId+"|"+r+"|row:"+row.dataset.index;
  return conversationId+"|"+r+"|idx:"+i;
 }
-const TOOL_ACTIVITY_PATTERN=/^(?:membaca(?:\s+(?:berkas|file))?|menjalankan(?:\s+perintah)?|perintah\s+dijalankan|memproses|mencari|memeriksa|mengedit|menulis|membuat|checking|setting\s+up|reading|running(?:\s+command)?|executing|searching|creating|editing|writing|looking|inspecting|processing|analyzing|reviewing|opening|fetching|loading|calling|waiting|tool(?:\s+use)?|running\s+tool)\b/i;
+const TOOL_ACTIVITY_PATTERN=/^(?:membaca(?:\s+(?:berkas|file))?|menjalankan(?:\s+perintah)?|perintah\s+dijalankan|memproses|mencari|memeriksa|mengedit|menulis|membuat|membuka|mengunduh|menyiapkan|membangun|menyimpan|memasang|menggunakan|menelusuri|checking|setting\s+up|reading|running(?:\s+command)?|executing|searching|creating|editing|writing|looking|inspecting|processing|analyzing|reviewing|opening|fetching|loading|calling|waiting|preparing|building|updating|installing|compiling|planning|downloading|saving|browsing|using|tool(?:\s+use|\s+call)?|running\s+tool)\b/i;
 function activityVisible(node){
  if(!node||panel.contains(node)||!node.isConnected)return false;
  if(node.closest('[contenteditable="true"],textarea,input,nav,header,footer,aside,[data-testid="user-message"],[data-testid="human-message"],[data-testid="message-human"],.font-user-message'))return false;
