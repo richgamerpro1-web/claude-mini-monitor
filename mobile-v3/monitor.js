@@ -8,7 +8,7 @@ if(location.hostname!=="claude.ai"){alert("Buka claude.ai terlebih dahulu.");ret
 const ID="cmu-mobile-v3-panel", FAB="cmu-mobile-v3-fab", STYLE="cmu-mobile-v3-style";
 const PREFIX="cmu_mobile_v3_org_", SETTINGS_KEY="cmu_mobile_v3_settings";
 const nativeFetch=window.fetch.bind(window), ORIGIN=location.origin, VERSION="3.0.0-mobile";
-const POLL=60000, DAY=C.DAY_MS, MAXLOG=60, MAXHISTORY=180;
+const POLL=60000, DAY=C.DAY_MS, MAXLOG=60, MAXHISTORY=180, ESTIMATE_DISPLAY_SCALE=10000;
 if(window.__CMU_MOBILE_V3_APP&&document.getElementById(ID)){window.__CMU_MOBILE_V3_APP.open();return;}
 document.getElementById(ID)?.remove();document.getElementById(FAB)?.remove();document.getElementById(STYLE)?.remove();
 
@@ -37,7 +37,9 @@ style.textContent=
 "#"+ID+" button,#"+ID+" input,#"+ID+" textarea{font:inherit}"+
 "#"+ID+" button{border:1px solid #475569;background:#263449;color:#f8fafc;border-radius:8px;padding:7px 9px;min-height:34px;cursor:pointer;touch-action:manipulation}"+
 "#"+ID+" .m3-head{position:relative;flex:0 0 auto;z-index:3;background:#1d293b;padding:10px 11px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;touch-action:none;user-select:none}"+
-"#"+ID+" .m3-title{font-weight:800;font-size:13px;flex:1 1 100%;letter-spacing:.1px}"+
+"#"+ID+" .m3-title{font-weight:800;font-size:13px;flex:1 1 100%;letter-spacing:.1px;cursor:grab}"+
+"#"+ID+" .m3-title:active{cursor:grabbing}"+
+"#"+ID+" .m3-drag-hint{font-size:10px;font-weight:500;color:#aebbd0}"+
 "#"+ID+" .m3-controls{display:flex;gap:5px;flex:1 1 100%;justify-content:flex-end;flex-wrap:wrap}"+
 "#"+ID+" .m3-controls button{min-width:34px;min-height:32px;padding:4px 8px;font-size:14px}"+
 "#"+ID+" .m3-body{padding:10px;display:grid;gap:10px;overflow:auto;min-height:0;overscroll-behavior:contain;flex:1 1 auto}"+
@@ -103,6 +105,14 @@ function card(title,name,data){
  const n=Math.max(0,Math.min(100,data.percent));
  return '<section class="m3-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+percent(n)+'</div><div class="m3-track"><div class="m3-fill '+barClass(n)+'" style="width:'+n+'%"></div></div><div class="m3-sub">'+(data.status==="exceeded_limit"?"Batas tercapai":"Terpakai menurut server")+'</div><div class="m3-sub" data-reset="'+name+'">'+(Number.isFinite(data.resetAt)?countdown(data.resetAt-Date.now()):"Reset belum diberikan server")+'</div></section>';
 }
+function estimateBar(title,stats){
+ const raw=stats&&Number.isFinite(stats.estimatedTokens)?stats.estimatedTokens:0;
+ const p=Math.max(0,Math.min(100,Math.round(raw/ESTIMATE_DISPLAY_SCALE*100)));
+ return '<section class="m3-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+p+'%</div>'+
+  '<div class="m3-track"><div class="m3-fill warn" style="width:'+p+'%"></div></div>'+
+  '<div class="m3-sub">≈ '+raw.toLocaleString("id-ID")+' token · '+(stats?.messages||0)+' pesan terpantau</div>'+
+  '<div class="m3-sub">Skala visual 10.000 token, bukan batas atau kuota Claude.</div></section>';
+}
 function renderSummary(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
  const snapshot=C.cleanExpired(state.snapshot,Date.now());if(snapshot!==state.snapshot){state.snapshot=snapshot;persist();}
@@ -110,14 +120,15 @@ function renderSummary(){
  const source=state.snapshot?(state.snapshot.source==="usage-api"?"Endpoint usage Claude":"Event message_limit Claude"):restStatus;
  const age=state.snapshot?Math.max(0,Date.now()-(state.snapshot.receivedAt||Date.now())):null;
  const freshness=age===null?"Belum ada snapshot resmi":age<120000?"Data resmi baru diterima":"Data resmi terakhir "+Math.floor(age/60000)+" menit lalu";
- target.innerHTML='<div class="m3-grid">'+card("Kuota resmi · 5 jam","fiveHour",snapshot&&snapshot.fiveHour)+card("Kuota resmi · 7 hari","weekly",snapshot&&snapshot.weekly)+'</div>'+
+ target.innerHTML='<div class="m3-grid">'+
+  card("Kuota resmi · 5 jam","fiveHour",snapshot&&snapshot.fiveHour)+
+  card("Kuota resmi · 7 hari","weekly",snapshot&&snapshot.weekly)+
+  estimateBar("Estimasi teks · 5 jam",e5)+
+  estimateBar("Estimasi teks · 7 hari",e7)+
+ '</div>'+
  '<section class="m3-card m3-details"><div class="m3-label">Sumber data</div><strong>'+esc(source)+'</strong><div class="m3-sub">'+esc(freshness)+' · '+(state.snapshot?fmtDate(state.snapshot.receivedAt):"belum tersedia")+'</div><div class="m3-sub">Akun/org: '+esc(orgId||"belum terdeteksi")+'</div><div class="m3-actions"><button data-action="refresh">Refresh kuota</button><button data-action="open-usage">Settings Usage</button></div></section>'+
- '<section class="m3-card m3-estimates"><div class="m3-label">Estimasi teks terlihat · bukan kuota resmi</div>'+
- '<div class="m3-row"><span>5 jam</span><strong>'+e5.estimatedTokens.toLocaleString("id-ID")+' token ≈</strong></div>'+
- '<div class="m3-row"><span>7 hari</span><strong>'+e7.estimatedTokens.toLocaleString("id-ID")+' token ≈</strong></div>'+
- '<div class="m3-row"><span>Total tersimpan</span><strong>'+ea.estimatedTokens.toLocaleString("id-ID")+' token ≈</strong></div>'+
- '<div class="m3-sub">'+ea.messages+' pesan · '+e5.userMessages+' prompt / '+e5.assistantMessages+' balasan dalam 5 jam. Perkiraan karakter ÷ 4.</div><div class="m3-sub">Draft: '+state.draftChars+' karakter · belum dihitung sebagai pesan.</div></section>'+
- '<div class="m3-note">Angka persentase mengikuti pembaruan server dan disimpan agar tetap terlihat saat pindah chat. Persentase tidak ditambah sendiri. Jika window 7 hari tidak dikirim Claude, tampil “—”.</div>';
+ '<section class="m3-card m3-estimates"><div class="m3-label">Total estimasi yang tersimpan</div><div class="m3-number">'+ea.estimatedTokens.toLocaleString("id-ID")+' token</div><div class="m3-sub">'+ea.messages+' pesan · '+ea.chars.toLocaleString("id-ID")+' karakter terpantau. Bukan angka resmi Claude.</div><div class="m3-sub">Draft: '+state.draftChars+' karakter · belum dihitung sebagai pesan.</div></section>'+
+ '<div class="m3-note">Bar kuota resmi memakai persentase terbaru yang benar-benar dikirim Claude. Bar estimasi memakai skala visual 10.000 token untuk merapikan tampilan, bukan batas penggunaan Claude. Sampel berulang tidak dibuat menjadi bar terpisah.</div>';
 }
 function renderHistory(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
@@ -129,12 +140,16 @@ function renderHistory(){
 }
 function renderChart(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
- const rows=state.history.slice(-14),max=Math.max(1,...rows.flatMap(x=>[x.fiveHour||0,x.weekly||0]));
- const chartLine=(label,key)=>'<section class="m3-card"><strong>'+label+'</strong>'+(
-  rows.length?rows.map(x=>{const v=x[key];return '<div class="m3-row"><span>'+esc(new Date(x.at).toLocaleTimeString())+'</span><span style="width:68%;text-align:right"><strong>'+percent(v)+'</strong><div class="m3-track"><div class="m3-fill '+(Number.isFinite(v)?barClass(v):'')+'" style="width:'+(Number.isFinite(v)?Math.max(0,Math.min(100,v)) : 0)+'%"></div></div></span></div>';}).join(""):'<div class="m3-empty">Belum ada data resmi untuk grafik.</div>')+'</section>';
- const estimate=C.estimateWindow(state.estimates,7*DAY,Date.now());
- target.innerHTML=chartLine("Kuota resmi · 5 jam","fiveHour")+chartLine("Kuota resmi · 7 hari","weekly")+
- '<section class="m3-card"><strong>Estimasi teks · 7 hari</strong><div class="m3-number">'+estimate.estimatedTokens.toLocaleString("id-ID")+'</div><div class="m3-sub">'+estimate.messages+' pesan · karakter dibagi 4 · bukan angka resmi.</div></section>';
+ const snapshot=C.cleanExpired(state.snapshot,Date.now());if(snapshot!==state.snapshot){state.snapshot=snapshot;persist();}
+ const e5=C.estimateWindow(state.estimates,C.FIVE_HOURS_MS,Date.now());
+ const e7=C.estimateWindow(state.estimates,7*DAY,Date.now());
+ target.innerHTML='<div class="m3-grid">'+
+  card("Kuota resmi · 5 jam","fiveHour",snapshot&&snapshot.fiveHour)+
+  card("Kuota resmi · 7 hari","weekly",snapshot&&snapshot.weekly)+
+  estimateBar("Estimasi teks · 5 jam",e5)+
+  estimateBar("Estimasi teks · 7 hari",e7)+
+ '</div>'+
+ '<div class="m3-note">Setiap bar menampilkan satu nilai terbaru untuk periodenya. Sampel resmi berulang seperti 09.38.17 dan 09.38.29 tetap tersimpan di riwayat, tetapi tidak ditumpuk menjadi beberapa bar. Persentase estimasi memakai skala tampilan 10.000 token, bukan kuota resmi.</div>';
 }
 function renderSettings(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
@@ -386,9 +401,25 @@ panel.addEventListener("click",event=>{
  else if(a==="clear-history"){if(confirm("Hapus riwayat dan estimasi lokal? Snapshot kuota saat ini tetap disimpan.")){state.history=[];state.estimates=[];persist();renderHistory();}}
 });
 const head=panel.querySelector(".m3-head");
-head.addEventListener("pointerdown",e=>{if(e.target.closest("button")||maxed)return;const r=panel.getBoundingClientRect();drag={x:e.clientX-r.left,y:e.clientY-r.top};try{head.setPointerCapture(e.pointerId);}catch{}});
-head.addEventListener("pointermove",e=>{if(!drag)return;const x=Math.max(0,Math.min(innerWidth-panel.offsetWidth,e.clientX-drag.x)),y=Math.max(0,Math.min(innerHeight-60,e.clientY-drag.y));panel.style.left=x+"px";panel.style.top=y+"px";panel.style.right="auto";panel.style.bottom="auto";});
-const stopDrag=()=>{if(!drag)return;drag=null;const r=panel.getBoundingClientRect();jsonWrite("cmu_mobile_v3_position",{left:r.left,top:r.top,width:r.width,height:r.height});};
+head.addEventListener("pointerdown",e=>{
+ if(e.target.closest("button")||maxed||(e.pointerType==="mouse"&&e.button!==0))return;
+ e.preventDefault();
+ const r=panel.getBoundingClientRect();
+ drag={pointerId:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top};
+ try{head.setPointerCapture(e.pointerId);}catch{}
+});
+head.addEventListener("pointermove",e=>{
+ if(!drag||drag.pointerId!==e.pointerId)return;
+ const x=Math.max(0,Math.min(innerWidth-panel.offsetWidth,e.clientX-drag.x));
+ const y=Math.max(0,Math.min(innerHeight-60,e.clientY-drag.y));
+ panel.style.left=x+"px";panel.style.top=y+"px";panel.style.right="auto";panel.style.bottom="auto";
+});
+const stopDrag=e=>{
+ if(!drag||(e&&drag.pointerId!==e.pointerId))return;
+ drag=null;
+ const r=panel.getBoundingClientRect();
+ jsonWrite("cmu_mobile_v3_position",{left:r.left,top:r.top,width:r.width,height:r.height});
+};
 head.addEventListener("pointerup",stopDrag);head.addEventListener("pointercancel",stopDrag);
 document.addEventListener("input",inputHandler,true);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshUsage();});
