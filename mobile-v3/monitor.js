@@ -23,8 +23,8 @@ const defaults=()=>({thresholds:C.thresholdDefaults(),notifications:false,autoPr
 let settings=Object.assign(defaults(),jsonRead(SETTINGS_KEY,{}));
 if(!Array.isArray(settings.thresholds))settings.thresholds=C.thresholdDefaults();
 let orgId=null, currentRoute=location.pathname, conversationId=readConversationId(), view="summary";
-let state={snapshot:null,history:[],estimates:[],fired:[],evidence:{T0:null,T1:null,T2:null,T3:null},log:[],draftChars:0};
-let restStatus="Sedang memeriksa kuota…", usageBusy=false, destroyed=false, pollTimer=null, routeTimer=null, clockTimer=null, captureTimer=null;
+let state={snapshot:null,history:[],estimates:[],estimateAnchors:{fiveHour:null,weekly:null},fired:[],evidence:{T0:null,T1:null,T2:null,T3:null},log:[],draftChars:0};
+let restStatus="Sedang memeriksa kuota…", usageBusy=false, destroyed=false, pollTimer=null, routeTimer=null, clockTimer=null, captureTimer=null, streamCaptureTimer=null, generationActive=false;
 let hidden=false, compact=jsonRead("cmu_mobile_v3_compact",false)===true, minimized=jsonRead("cmu_mobile_v3_minimized",false)===true;
 let maxed=false, normalRect=null, drag=null, busyChats=new Set();
 const baseline=new Set();
@@ -107,8 +107,20 @@ function keyForOrg(id){return PREFIX+id;}
 function safeCookie(name){try{const m=document.cookie.match(new RegExp("(?:^|;\\s*)"+name+"=([^;]+)"));return m?decodeURIComponent(m[1]):null;}catch{return null;}}
 function log(label,detail){state.log.unshift({at:Date.now(),label:String(label||""),detail:String(detail||"")});state.log=state.log.slice(0,MAXLOG);if(view==="evidence")renderEvidence();}
 function evidence(k,detail){if(!(k in state.evidence))return;state.evidence[k]={at:Date.now(),detail:String(detail||"")};log(k,detail);persist();}
-function persist(){if(!orgId)return;jsonWrite(keyForOrg(orgId),{snapshot:state.snapshot,history:state.history.slice(-MAXHISTORY),estimates:state.estimates.slice(-1200),fired:state.fired.slice(-100),evidence:state.evidence,log:state.log.slice(0,MAXLOG)});}
-function loadOrg(id){if(!C.safeOrgId(id)||id===orgId)return;orgId=id;const s=jsonRead(keyForOrg(id),null);state={snapshot:C.cleanExpired(s&&s.snapshot,Date.now()),history:Array.isArray(s&&s.history)?s.history.slice(-MAXHISTORY):[],estimates:Array.isArray(s&&s.estimates)?s.estimates.slice(-1200):[],fired:Array.isArray(s&&s.fired)?s.fired:[],evidence:s&&s.evidence||{T0:null,T1:null,T2:null,T3:null},log:Array.isArray(s&&s.log)?s.log.slice(0,MAXLOG):[],draftChars:0};log("Organisasi terdeteksi","snapshot lokal dimuat");render();}
+function persist(){if(!orgId)return;jsonWrite(keyForOrg(orgId),{snapshot:state.snapshot,history:state.history.slice(-MAXHISTORY),estimates:state.estimates.slice(-1200),estimateAnchors:state.estimateAnchors,fired:state.fired.slice(-100),evidence:state.evidence,log:state.log.slice(0,MAXLOG)});}
+function makeEstimateAnchor(windowData,at){
+ if(!windowData||!Number.isFinite(windowData.percent))return null;
+ return {basePercent:Math.max(0,Math.min(100,Number(windowData.percent))),at:Number.isFinite(at)?at:Date.now(),resetAt:Number.isFinite(windowData.resetAt)?windowData.resetAt:null};
+}
+function ensureEstimateAnchors(){
+ if(!state.estimateAnchors||typeof state.estimateAnchors!=="object")state.estimateAnchors={fiveHour:null,weekly:null};
+ for(const key of ["fiveHour","weekly"]){
+  if(!state.estimateAnchors[key]&&state.snapshot&&state.snapshot[key]){
+   state.estimateAnchors[key]=makeEstimateAnchor(state.snapshot[key],state.snapshot.receivedAt);
+  }
+ }
+}
+function loadOrg(id){if(!C.safeOrgId(id)||id===orgId)return;orgId=id;const s=jsonRead(keyForOrg(id),null);state={snapshot:C.cleanExpired(s&&s.snapshot,Date.now()),history:Array.isArray(s&&s.history)?s.history.slice(-MAXHISTORY):[],estimates:Array.isArray(s&&s.estimates)?s.estimates.slice(-1200):[],estimateAnchors:s&&s.estimateAnchors||{fiveHour:null,weekly:null},fired:Array.isArray(s&&s.fired)?s.fired:[],evidence:s&&s.evidence||{T0:null,T1:null,T2:null,T3:null},log:Array.isArray(s&&s.log)?s.log.slice(0,MAXLOG):[],draftChars:0};ensureEstimateAnchors();log("Organisasi terdeteksi","snapshot lokal dimuat");render();}
 function status(s){const n=panel&&panel.querySelector('[data-slot="status"]');if(n)n.textContent=String(s||"Menunggu stream Claude untuk data kuota resmi.");}
 function openPanel(){panel.style.display="";fab.hidden=true;hidden=false;render();}
 function closePanel(){panel.style.display="none";fab.hidden=false;hidden=true;}
@@ -119,16 +131,20 @@ function card(title,name,data){
  const n=Math.max(0,Math.min(100,data.percent));
  return '<section class="m3-card m3-mini-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+percent(n)+'</div><div class="m3-track"><div class="m3-fill '+barClass(n)+'" style="width:'+n+'%"></div></div></section>';
 }
-function estimateBar(title,stats){
+function estimateBar(title,anchor,stats){
+ if(!anchor||!stats)return '<section class="m3-card m3-mini-card"><div class="m3-label">'+title+'</div><div class="m3-number">—</div><div class="m3-track"><div class="m3-fill warn" style="width:0%"></div></div><div class="m3-sub">Menunggu data kuota resmi untuk titik awal.</div></section>';
  const raw=stats&&Number.isFinite(stats.estimatedTokens)?stats.estimatedTokens:0;
- const p=Math.max(0,Math.min(100,Math.round(raw/ESTIMATE_DISPLAY_SCALE*100)));
- return '<section class="m3-card m3-mini-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+p+'%</div><div class="m3-track"><div class="m3-fill warn" style="width:'+p+'%"></div></div></section>';
+ const added=raw/ESTIMATE_DISPLAY_SCALE*100;
+ const p=Math.max(0,Math.min(100,Math.round((anchor.basePercent+added)*10)/10));
+ return '<section class="m3-card m3-mini-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+percent(p)+'</div><div class="m3-track"><div class="m3-fill warn" style="width:'+p+'%"></div></div><div class="m3-sub">Dasar resmi '+percent(anchor.basePercent)+' + '+raw.toLocaleString("id-ID")+' token perkiraan baru</div></section>';
 }
 function renderSummary(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
  const snapshot=C.cleanExpired(state.snapshot,Date.now());if(snapshot!==state.snapshot){state.snapshot=snapshot;persist();}
- const e5=C.estimateWindow(state.estimates,C.FIVE_HOURS_MS,Date.now()),e7=C.estimateWindow(state.estimates,7*DAY,Date.now());
- target.innerHTML='<div class="m3-grid m3-mini-grid">'+card("5 jam","fiveHour",snapshot&&snapshot.fiveHour)+card("7 hari","weekly",snapshot&&snapshot.weekly)+estimateBar("Estimasi 5 jam",e5)+estimateBar("Estimasi 7 hari",e7)+'</div>';
+ ensureEstimateAnchors();
+ const now=Date.now(),a5=state.estimateAnchors.fiveHour,a7=state.estimateAnchors.weekly;
+ const e5=C.estimateWindow(state.estimates,C.FIVE_HOURS_MS,now,a5&&a5.at),e7=C.estimateWindow(state.estimates,7*DAY,now,a7&&a7.at);
+ target.innerHTML='<div class="m3-grid m3-mini-grid">'+card("5 jam","fiveHour",snapshot&&snapshot.fiveHour)+card("7 hari","weekly",snapshot&&snapshot.weekly)+estimateBar("Estimasi 5 jam",a5,e5)+estimateBar("Estimasi 7 hari",a7,e7)+'</div>';
 }
 function renderHistory(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
@@ -141,15 +157,17 @@ function renderHistory(){
 function renderChart(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
  const snapshot=C.cleanExpired(state.snapshot,Date.now());if(snapshot!==state.snapshot){state.snapshot=snapshot;persist();}
- const e5=C.estimateWindow(state.estimates,C.FIVE_HOURS_MS,Date.now());
- const e7=C.estimateWindow(state.estimates,7*DAY,Date.now());
+ ensureEstimateAnchors();
+ const now=Date.now(),a5=state.estimateAnchors.fiveHour,a7=state.estimateAnchors.weekly;
+ const e5=C.estimateWindow(state.estimates,C.FIVE_HOURS_MS,now,a5&&a5.at);
+ const e7=C.estimateWindow(state.estimates,7*DAY,now,a7&&a7.at);
  target.innerHTML='<div class="m3-grid">'+
   card("Kuota resmi · 5 jam","fiveHour",snapshot&&snapshot.fiveHour)+
   card("Kuota resmi · 7 hari","weekly",snapshot&&snapshot.weekly)+
-  estimateBar("Estimasi teks · 5 jam",e5)+
-  estimateBar("Estimasi teks · 7 hari",e7)+
+  estimateBar("Estimasi teks · 5 jam",a5,e5)+
+  estimateBar("Estimasi teks · 7 hari",a7,e7)+
  '</div>'+
- '<div class="m3-note">Setiap bar menampilkan satu nilai terbaru untuk periodenya. Sampel resmi berulang seperti 09.38.17 dan 09.38.29 tetap tersimpan di riwayat, tetapi tidak ditumpuk menjadi beberapa bar. Persentase estimasi memakai skala tampilan 10.000 token, bukan kuota resmi.</div>';
+ '<div class="m3-note">Estimasi dimulai dari persentase resmi terakhir yang diterima. Pemakaian baru dihitung dari teks pesan yang terlihat, termasuk pembaruan saat jawaban sedang dibuat. Skala tambahannya masih perkiraan tampilan: 10.000 token dipetakan ke 100 poin persentase, bukan rumus resmi Claude. Saat persentase resmi berubah, titik awal estimasi diselaraskan ulang agar tidak menghitung pemakaian dua kali.</div>';
 }
 function renderSettings(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
@@ -195,8 +213,20 @@ function maybeNotify(s){
 }
 function applySnapshot(s){
  if(!s||s.official!==true)return;
- const merged=C.mergeSnapshots(state.snapshot,s,Date.now());if(!merged)return;
- state.snapshot=merged;historyAdd(merged);state.evidence.T2={at:Date.now(),detail:s.source+" · kuota resmi"};
+ const previous=state.snapshot,now=Date.now();
+ const merged=C.mergeSnapshots(previous,s,now);if(!merged)return;
+ ensureEstimateAnchors();
+ for(const key of ["fiveHour","weekly"]){
+  const latest=merged[key],prior=previous&&previous[key],fresh=s[key];
+  if(!latest||!fresh)continue;
+  const anchor=state.estimateAnchors[key];
+  const resetChanged=!!(anchor&&Number.isFinite(latest.resetAt)&&Number.isFinite(anchor.resetAt)&&latest.resetAt!==anchor.resetAt);
+  const percentChanged=!prior||Math.abs(Number(latest.percent)-Number(prior.percent))>=0.05;
+  if(!anchor||resetChanged||percentChanged){
+   state.estimateAnchors[key]=makeEstimateAnchor(latest,Number.isFinite(s.receivedAt)?s.receivedAt:now);
+  }
+ }
+ state.snapshot=merged;historyAdd(merged);state.evidence.T2={at:now,detail:s.source+" · kuota resmi"};
  log("T2",s.source+" · metadata resmi");restStatus="Data resmi diterima dari "+s.source;
  maybeNotify(merged);persist();status(restStatus);render();
 }
@@ -250,11 +280,12 @@ function timelinePayload(bytes){
  }
  if(item.conversationId||typeof item.status==="number"){
   const id=item.conversationId||"",n=item.status;
-  if([2,3,6].includes(n)){busyChats.add(id);}
-  else if([1,4,5].includes(n)&&(busyChats.has(id)||busyChats.has(""))){busyChats.delete(id);busyChats.delete("");finishReply("timeline-status-"+n);}
+  if([2,3,6].includes(n)){busyChats.add(id);generationActive=true;}
+  else if([1,4,5].includes(n)&&(busyChats.has(id)||busyChats.has(""))){busyChats.delete(id);busyChats.delete("");generationActive=false;finishReply("timeline-status-"+n);}
  }
 }
 function startSse(response){
+ generationActive=true;captureMessages(false);
  let clone;try{clone=response.clone();}catch{log("Clone SSE gagal","response tidak dapat disalin");return;}
  const reader=clone.body&&clone.body.getReader?clone.body.getReader():null;if(!reader)return;
  (async()=>{
@@ -267,8 +298,8 @@ function startSse(response){
     }
    }
    carry+=decoder.decode();if(carry.startsWith("data:")&&carry.includes("message_limit")){try{const d=JSON.parse(carry.slice(5).trim());if(d.message_limit)onMessageLimit(d.message_limit,"message_limit-sse");}catch{}}
-   finishReply("classic-completion-eof");
-  }catch(e){log("SSE reader error",e.message);}
+   generationActive=false;finishReply("classic-completion-eof");
+  }catch(e){generationActive=false;log("SSE reader error",e.message);}
  })();
 }
 async function startTimeline(response,contentType){
@@ -350,15 +381,16 @@ function messageKey(node,r,i,text){
  return conversationId+"|"+r+"|idx:"+i;
 }
 function captureMessages(seed){
- const list=roots();
+ const list=roots(),now=Date.now();
  for(let i=0;i<list.length;i++){const n=list[i],r=role(n),txt=textOf(n);if(!txt)continue;const key=messageKey(n,r,i,txt);
-  if(seed){baseline.add(key);continue;}if(baseline.has(key))continue;
-  state.estimates=C.updateEstimateEvent(state.estimates,{key:key,role:r,chars:txt.length,at:Date.now()},1200);baseline.add(key);
+  if(seed){baseline.add(key);continue;}
+  if(baseline.has(key)&&!state.estimates.some(item=>item.key===key))continue;
+  state.estimates=C.updateEstimateEvent(state.estimates,{key:key,role:r,chars:txt.length,at:now},1200);baseline.add(key);
  }
  persist();if(view==="summary")renderSummary();
 }
 function finishReply(source){
- evidence("T3",source);if(captureTimer)clearTimeout(captureTimer);
+ generationActive=false;evidence("T3",source);if(captureTimer)clearTimeout(captureTimer);
  captureTimer=setTimeout(()=>{captureTimer=null;captureMessages(false);refreshUsage();},900);
 }
 function routeCheck(){
@@ -433,9 +465,10 @@ installBridge();setTimeout(()=>captureMessages(true),1400);
 const cOrg=cookieOrg();if(cOrg)loadOrg(cOrg);
 discoverOrg().then(()=>refreshUsage());
 routeTimer=setInterval(routeCheck,3000);
+streamCaptureTimer=setInterval(()=>{if(generationActive&&!document.hidden)captureMessages(false);},1200);
 pollTimer=setInterval(()=>{if(!document.hidden)refreshUsage();},POLL);
 clockTimer=setInterval(tick,30000);
 fab.addEventListener("click",openPanel);
-window.__CMU_MOBILE_V3_APP={version:VERSION,panel:panel,open:openPanel,close:closePanel,destroy:function(){destroyed=true;clearInterval(routeTimer);clearInterval(pollTimer);clearInterval(clockTimer);clearTimeout(captureTimer);document.removeEventListener("input",inputHandler,true);panel.remove();fab.remove();style.remove();delete window.__CMU_MOBILE_V3_APP;}};
+window.__CMU_MOBILE_V3_APP={version:VERSION,panel:panel,open:openPanel,close:closePanel,destroy:function(){destroyed=true;clearInterval(routeTimer);clearInterval(streamCaptureTimer);clearInterval(pollTimer);clearInterval(clockTimer);clearTimeout(captureTimer);document.removeEventListener("input",inputHandler,true);panel.remove();fab.remove();style.remove();delete window.__CMU_MOBILE_V3_APP;}};
 status(state.snapshot?"Data kuota resmi terakhir tetap tersimpan.":"Menunggu stream Claude untuk data kuota resmi.");render();log("V3 aktif","tanpa MutationObserver global dan scan berkala seluruh halaman");
 })();
