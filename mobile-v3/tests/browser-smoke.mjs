@@ -119,6 +119,28 @@ try {
   await page.waitForSelector("#cmu-mobile-v3-panel", { timeout: 10000 });
   assert.ok(await page.locator("#cmu-mobile-v3-panel").isVisible(), "mobile panel should render");
   assert.equal(await page.evaluate(() => location.hostname), "claude.ai");
+  const liveStatus = page.locator("#cmu-mobile-v3-panel .m3-status");
+  await liveStatus.waitFor({ state: "visible" });
+  assert.ok((await liveStatus.innerText()).includes("DASHBOARD AKTIF"), "active status must stay inside the dashboard");
+  assert.ok((await liveStatus.innerText()).includes("Menunggu stream Claude"), "waiting message must be visible");
+  const mobileLayout = await page.evaluate(() => {
+    const panel = document.querySelector("#cmu-mobile-v3-panel");
+    const head = panel.querySelector(".m3-head").getBoundingClientRect();
+    const controls = panel.querySelector(".m3-controls").getBoundingClientRect();
+    const status = panel.querySelector(".m3-status").getBoundingClientRect();
+    return {
+      panelWidth: panel.getBoundingClientRect().width,
+      viewportWidth: innerWidth,
+      headerHeight: head.height,
+      controlsInsideHeader: controls.left >= head.left && controls.right <= head.right,
+      statusInsidePanel: status.left >= panel.getBoundingClientRect().left && status.right <= panel.getBoundingClientRect().right,
+      gridColumns: getComputedStyle(panel.querySelector(".m3-grid")).gridTemplateColumns
+    };
+  });
+  assert.ok(mobileLayout.panelWidth <= mobileLayout.viewportWidth, "panel must fit mobile viewport");
+  assert.ok(mobileLayout.controlsInsideHeader, "header controls must not overflow");
+  assert.ok(mobileLayout.statusInsidePanel, "persistent status must fit panel");
+  assert.equal(mobileLayout.gridColumns.split(" ").length, 1, "mobile quota cards should stack vertically");
 
   // The Free-plan usage endpoint is empty; official percentages must come from SSE.
   await page.waitForTimeout(1600);
