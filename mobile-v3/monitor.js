@@ -387,6 +387,53 @@ function messageKey(node,r,i,text){
  const row=node.closest('[data-testid="transcript-row"][data-index]');if(row)return conversationId+"|"+r+"|row:"+row.dataset.index;
  return conversationId+"|"+r+"|idx:"+i;
 }
+const TOOL_ACTIVITY_PATTERN=/^(?:membaca(?:\\s+(?:berkas|file))?|menjalankan(?:\\s+perintah)?|perintah\\s+dijalankan|memproses|mencari|memeriksa|mengedit|menulis|membuat|checking|setting\\s+up|reading|running(?:\\s+command)?|executing|searching|creating|editing|writing|looking|inspecting|processing|analyzing|reviewing|opening|fetching|loading|calling|waiting|tool(?:\\s+use)?|running\\s+tool)\\b/i;
+function activityVisible(node){
+ if(!node||panel.contains(node)||!node.isConnected)return false;
+ if(node.closest('[contenteditable="true"],textarea,input,nav,header,footer,aside,[data-testid="user-message"],[data-testid="human-message"],[data-testid="message-human"],.font-user-message'))return false;
+ if(node.closest(".standard-markdown,.progressive-markdown,.markdown,.prose"))return false;
+ try{return node.getClientRects().length>0;}catch{return false;}
+}
+function activityText(node){
+ return String(node&&("innerText" in node?node.innerText:node.textContent)||"").replace(/\\s+/g," ").trim();
+}
+function activityPathKey(node,scope){
+ const parts=[];let current=node,depth=0;
+ while(current&&current!==scope&&depth++<8){
+  const tag=String(current.tagName||"div").toLowerCase();
+  const identity=current.getAttribute&&(current.getAttribute("data-testid")||current.getAttribute("data-cds")||current.id||current.getAttribute("aria-label"));
+  const classKey=current.classList?Array.from(current.classList).slice(0,2).join("."):"";
+  let index=0;
+  if(current.parentElement){
+   for(const sibling of current.parentElement.children){if(sibling===current)break;if(sibling.tagName===current.tagName)index++;}
+  }
+  parts.unshift(tag+":"+(identity||classKey||"node")+":"+index);
+  current=current.parentElement;
+ }
+ return conversationId+"|tool|"+parts.join("/");
+}
+function toolActivityNodes(){
+ const scope=document.querySelector("main")||document.body;
+ const found=new Set();
+ const explicit='[data-testid*="tool" i],[data-testid*="activity" i],[data-testid*="task" i],[data-testid*="progress" i],[data-testid*="artifact" i],[data-cds*="tool" i],[class*="tool-use" i],[class*="tool-result" i],[class*="activity" i],[class*="task" i],[role="status"],[aria-live]';
+ try{scope.querySelectorAll(explicit).forEach(n=>{if(activityVisible(n))found.add(n);});}catch{}
+ // Fallback for Claude's visible progress rows, whose DOM attributes can change.
+ const scan=Array.from(scope.querySelectorAll("div,span,p,button")).slice(-2500);
+ for(const n of scan){
+  if(!activityVisible(n))continue;
+  const raw=String(n.innerText||n.textContent||"").trim();
+  if(!raw||raw.length>500||raw.includes("\\n"))continue;
+  const txt=raw.replace(/\\s+/g," ").trim();
+  if(TOOL_ACTIVITY_PATTERN.test(txt))found.add(n);
+ }
+ const all=Array.from(found);
+ return all.filter(node=>{
+  const txt=activityText(node);
+  if(!txt||txt.length>6000)return false;
+  // Prefer the most specific visible row when wrappers repeat the same text.
+  return !all.some(other=>other!==node&&node.contains(other)&&activityText(other).length>=Math.max(12,txt.length*0.8));
+ });
+}
 function captureMessages(seed){
  const list=roots(),now=Date.now();let changed=false;
  for(let i=0;i<list.length;i++){const n=list[i],r=role(n),txt=textOf(n);if(!txt)continue;const key=messageKey(n,r,i,txt);
@@ -395,6 +442,14 @@ function captureMessages(seed){
   if(baseline.has(key)&&!existing)continue;
   if(existing&&existing.chars===txt.length)continue;
   state.estimates=C.updateEstimateEvent(state.estimates,{key:key,role:r,chars:txt.length,at:now},1200);baseline.add(key);changed=true;
+ }
+ for(let i=0,activities=toolActivityNodes();i<activities.length;i++){
+  const node=activities[i],txt=activityText(node);if(!txt)continue;
+  const key=activityPathKey(node,document.querySelector("main")||document.body);
+  if(seed){baseline.add(key);continue;}
+  const existing=state.estimates.find(item=>item.key===key);
+  if(existing&&existing.chars===txt.length)continue;
+  state.estimates=C.updateEstimateEvent(state.estimates,{key:key,role:"assistant",chars:txt.length,at:now},1200);baseline.add(key);changed=true;
  }
  if(changed){persist();if(minimized||view==="summary")renderSummary();else if(view==="chart")renderChart();}
 }
