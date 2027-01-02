@@ -30,10 +30,11 @@
   const estimate = api.estimator.createEstimator();
   estimate.importState(safeRead("cmu_v2_estimator_state", []));
   const history = api.history.createHistoryStore(localStorage);
+  const storedOfficial = history.snapshot().filter(item => item?.type === "official").sort((a,b) => a.at - b.at).slice(-1)[0] || null;
   let thresholds = api.thresholds.normalizeThresholds(safeRead("cmu_v2_thresholds", null));
   let thresholdEngine = api.thresholds.createThresholdEngine({ thresholds });
   let autoStopEnabled = safeRead("cmu_v2_autostop", false) === true;
-  let official = null;
+  let official = storedOfficial;
   let mode = "Memuat monitor";
   let lastEstimateSignature = "";
   let currentRoute = location.pathname;
@@ -44,8 +45,11 @@
   const trackedNodes = new Set();
   const evidence = { T0: null, T1: null, T2: null, T3: null };
   const log = [];
-  let currentView = "summary";
-  let minimized = safeRead("cmu_v2_minimized", false) === true;
+  let currentView = "chart";
+  let miniDockMode = safeRead("cmu_v2_mini_dock", true) !== false;
+  let dashboardHidden = false;
+  const ESTIMATE_DISPLAY_SCALE = 10000;
+  let minimized = false;
   let compact = safeRead("cmu_v2_compact", false) === true;
   let maximized = false;
   const savedPanelState = safeRead("cmu_v2_panel_state", null);
@@ -88,6 +92,14 @@
     #cmu-v2-panel .v2-log{font:10px/1.45 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;background:#10151d;padding:8px;border-radius:8px;max-height:190px;overflow:auto}
     #cmu-v2-panel .v2-toast{position:sticky;bottom:0;background:#34445e;padding:8px;border-radius:8px;display:none}
     #cmu-v2-panel[data-minimized=true] .v2-body{display:none}
+    #cmu-v2-panel .v2-fill.estimate{background:#e9b95b}
+    #cmu-v2-mini-dock{position:fixed;z-index:2147483646;left:50%;top:auto;bottom:84px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 16px);display:flex;align-items:center;justify-content:space-between;gap:clamp(8px,3vw,16px);padding:7px 11px;border:1px solid #60718b;border-radius:12px;background:rgba(24,33,48,.97);color:#f6f8fc;box-shadow:0 5px 22px #0009;font:12px/1.25 system-ui,-apple-system,Arial,sans-serif;touch-action:manipulation;white-space:nowrap}
+    #cmu-v2-mini-dock[hidden]{display:none!important}
+    #cmu-v2-mini-dock .v2-mini-cell{display:flex;flex-direction:column;gap:2px;align-items:center;min-width:50px}
+    #cmu-v2-mini-dock small{font-size:9px;color:#b9c6d9;letter-spacing:.2px}
+    #cmu-v2-mini-dock b{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+    #cmu-v2-mini-dock .v2-mini-est b{color:#f0ca7b}
+    @media(max-width:380px){#cmu-v2-mini-dock{gap:6px;padding:7px 8px}#cmu-v2-mini-dock .v2-mini-cell{min-width:45px}#cmu-v2-mini-dock b{font-size:12px}}
     #cmu-v2-panel[data-compact=true]{width:min(265px,calc(100vw - 20px))}
     #cmu-v2-panel[data-compact=true] .v2-grid{grid-template-columns:1fr 1fr}
   `;
@@ -99,27 +111,98 @@
     <div class="v2-head">
       <strong>Claude Mini Monitor V2</strong>
       <div class="v2-controls">
-        <button data-action="compact" title="Ringkas">↔</button>
+        <button data-action="dock" title="Kecilkan ke atas kolom chat">⌄</button>
         <button data-action="maximize" title="Maksimalkan / pulihkan">□</button>
-        <button data-action="minimize" title="Minimalkan">−</button>
-        <button data-action="close" title="Sembunyikan panel">×</button>
+        <button data-action="close" title="Sembunyikan monitor">×</button>
       </div>
     </div>
     <div class="v2-body">
-      <div class="v2-status" data-slot="status">Menyiapkan pemantauan…</div>
-      <nav class="v2-tabs" aria-label="Menu monitor">
-        <button data-view="summary" aria-selected="true">Ringkasan</button>
-        <button data-view="chart" aria-selected="false">Grafik</button>
-        <button data-view="history" aria-selected="false">Riwayat</button>
-        <button data-view="settings" aria-selected="false">Pengaturan</button>
-        <button data-view="diagnostics" aria-selected="false">Bukti</button>
-      </nav>
+      <div class="v2-status" data-slot="status">Menunggu metadata kuota resmi…</div>
       <main data-slot="view"></main>
       <div class="v2-toast" data-slot="toast"></div>
     </div>`;
   document.body.appendChild(panel);
-  panel.dataset.minimized = minimized ? "true" : "false";
-  panel.dataset.compact = compact ? "true" : "false";
+  panel.dataset.minimized = "false";
+  panel.dataset.compact = "false";
+
+  const miniDock = document.createElement("button");
+  miniDock.id = "cmu-v2-mini-dock";
+  miniDock.type = "button";
+  miniDock.title = "Ketuk untuk membuka grafik Claude Mini Monitor";
+  miniDock.setAttribute("aria-label", "Buka grafik Claude Mini Monitor");
+  miniDock.innerHTML = '<span class="v2-mini-cell"><small>5 JAM</small><b id="cmu-v2-mini-five">—%</b></span><span class="v2-mini-cell"><small>1 MINGGU</small><b id="cmu-v2-mini-week">—%</b></span><span class="v2-mini-cell v2-mini-est"><small>ESTIMASI</small><b id="cmu-v2-mini-est">~0 tok</b></span>';
+  document.body.appendChild(miniDock);
+
+  function updateMiniDock() {
+    const five = official?.session;
+    const week = official?.weekly;
+    const total = estimate.getTotals(7 * DAY);
+    const fiveNode = miniDock.querySelector("#cmu-v2-mini-five");
+    const weekNode = miniDock.querySelector("#cmu-v2-mini-week");
+    const estimateNode = miniDock.querySelector("#cmu-v2-mini-est");
+    if (fiveNode) fiveNode.textContent = percent(five);
+    if (weekNode) weekNode.textContent = percent(week);
+    if (estimateNode) estimateNode.textContent = "~" + total.estimatedTokens.toLocaleString("id-ID") + " tok";
+  }
+  function syncMiniDockPosition() {
+    if (!miniDock.isConnected || miniDock.hidden) return;
+    const selectors = [
+      '[data-testid="chat-input"]',
+      '[data-testid="chat-input"] [contenteditable="true"]',
+      'div[contenteditable="true"].ProseMirror',
+      'div[contenteditable="true"][role="textbox"]'
+    ];
+    let composer = null;
+    for (const selector of selectors) {
+      const node = document.querySelector(selector);
+      if (node && !panel.contains(node) && node.getBoundingClientRect().height > 0) {
+        composer = node.closest('[data-testid="chat-input"]') || node.closest("form") || node;
+        break;
+      }
+    }
+    if (composer) {
+      const rect = composer.getBoundingClientRect();
+      const top = Math.max(6, Math.min(innerHeight - miniDock.offsetHeight - 6, rect.top - miniDock.offsetHeight - 7));
+      miniDock.style.top = top + "px";
+      miniDock.style.bottom = "auto";
+    } else {
+      miniDock.style.top = "auto";
+      miniDock.style.bottom = "calc(82px + env(safe-area-inset-bottom))";
+    }
+  }
+  function openFullPanel() {
+    dashboardHidden = false;
+    miniDockMode = false;
+    safeWrite("cmu_v2_mini_dock", false);
+    miniDock.hidden = true;
+    panel.style.display = "";
+    panel.dataset.minimized = "false";
+    renderCurrentView();
+    savePanelState();
+  }
+  function showMiniDock() {
+    dashboardHidden = false;
+    miniDockMode = true;
+    safeWrite("cmu_v2_mini_dock", true);
+    panel.style.display = "none";
+    miniDock.hidden = false;
+    updateMiniDock();
+    syncMiniDockPosition();
+  }
+  miniDock.addEventListener("click", openFullPanel);
+  if (miniDockMode) {
+    panel.style.display = "none";
+    miniDock.hidden = false;
+  } else {
+    miniDock.hidden = true;
+  }
+  updateMiniDock();
+  syncMiniDockPosition();
+  window.addEventListener("resize", syncMiniDockPosition, { passive: true });
+  window.addEventListener("scroll", syncMiniDockPosition, { passive: true, capture: true });
+  window.visualViewport?.addEventListener("resize", syncMiniDockPosition, { passive: true });
+  window.visualViewport?.addEventListener("scroll", syncMiniDockPosition, { passive: true });
+  setInterval(syncMiniDockPosition, 1200);
 
   function savePanelState() {
     const rect = panel.getBoundingClientRect();
@@ -196,14 +279,31 @@
   }
   function renderChart() {
     const view = $('[data-slot="view"]');
-    const rows = history.getRange(Date.now() - 7 * DAY, Date.now());
-    const official5 = rows.filter(x => x.type === "official" && x.session).map(x => ({ label: new Date(x.at).toLocaleTimeString(), value: x.session.percent, unit: "%" }));
-    const official7 = rows.filter(x => x.type === "official" && x.weekly).map(x => ({ label: new Date(x.at).toLocaleTimeString(), value: x.weekly.percent, unit: "%" }));
-    const estimateRows = rows.filter(x => x.type === "estimate").map(x => ({ label: new Date(x.at).toLocaleTimeString(), value: x.estimatedTokens, unit: " tok" }));
-    view.innerHTML = `
-      <section class="v2-card"><strong>Kuota resmi 5 jam</strong><div class="v2-sub">Hanya sampel resmi yang diterima dari Claude.</div>${drawBars(official5)}</section>
-      <section class="v2-card"><strong>Kuota resmi 7 hari</strong><div class="v2-sub">Hanya sampel resmi mingguan.</div>${drawBars(official7)}</section>
-      <section class="v2-card"><strong>Estimasi token</strong><div class="v2-sub">Seri terpisah; ini bukan kuota resmi.</div>${drawBars(estimateRows)}</section>`;
+    const session = official?.session || null;
+    const weekly = official?.weekly || null;
+    const total7 = estimate.getTotals(7 * DAY);
+    const estimatePercent = Math.max(0, Math.min(100, Math.round(total7.estimatedTokens / ESTIMATE_DISPLAY_SCALE * 100)));
+    const meter = (title, value, fillPercent, detail, estimateMode) => {
+      const valid = Number.isFinite(fillPercent);
+      const safePercent = valid ? Math.max(0, Math.min(100, Math.round(fillPercent))) : 0;
+      return '<section class="v2-card">' +
+        '<div class="v2-label">' + title + '</div>' +
+        '<div class="v2-number">' + value + '</div>' +
+        '<div class="v2-bar"><div class="v2-fill ' + (estimateMode ? 'estimate' : '') + '" style="width:' + safePercent + '%"></div></div>' +
+        '<div class="v2-sub">' + detail + '</div>' +
+        '</section>';
+    };
+    const officialDetail = official
+      ? 'Data resmi · ' + escapeHtml(official.source || 'Claude') + ' · diperbarui ' + new Date(official.receivedAt || official.at || Date.now()).toLocaleTimeString()
+      : 'Belum ada metadata resmi diterima dari Claude.';
+    view.innerHTML = '<div class="v2-view">' +
+      meter('Kuota resmi · 5 jam', percent(session), Number.isFinite(Number(session?.percent)) ? Number(session.percent) : NaN, session ? escapeHtml(resetText(session)) : 'Menunggu data resmi 5 jam.', false) +
+      meter('Kuota resmi · 1 minggu', percent(weekly), Number.isFinite(Number(weekly?.percent)) ? Number(weekly.percent) : NaN, weekly ? escapeHtml(resetText(weekly)) : 'Menunggu data resmi mingguan.', false) +
+      meter('Estimasi teks · 7 hari', estimatePercent + '%', estimatePercent, '≈ ' + total7.estimatedTokens.toLocaleString('id-ID') + ' token · skala visual 10.000 token, bukan batas/kuota Claude.', true) +
+      '<div class="v2-sub">Persentase 5 jam dan 1 minggu berasal dari metadata resmi Claude. Estimasi dihitung dari teks yang terlihat dan tidak menggantikan kuota resmi.</div>' +
+      '<div class="v2-sub">' + officialDetail + '</div>' +
+      '</div>';
+    updateMiniDock();
   }
   function renderHistory() {
     const view = $('[data-slot="view"]');
@@ -254,13 +354,8 @@
   }
   function renderCurrentView() {
     if (!panel.isConnected) return;
-    const buttons = panel.querySelectorAll("[data-view]");
-    buttons.forEach(button => button.setAttribute("aria-selected", String(button.dataset.view === currentView)));
-    if (currentView === "summary") renderSummary();
-    else if (currentView === "chart") renderChart();
-    else if (currentView === "history") renderHistory();
-    else if (currentView === "settings") renderSettings();
-    else renderDiagnostics();
+    renderChart();
+    updateMiniDock();
   }
 
   function saveThresholds() {
@@ -405,7 +500,8 @@
       lastEstimateSignature = signature;
       history.recordEstimate(totals, Date.now());
     }
-    if (currentView === "summary" || currentView === "chart" || currentView === "history") renderCurrentView();
+    renderCurrentView();
+    updateMiniDock();
   }
 
   window.addEventListener("message", event => {
@@ -432,8 +528,9 @@
     } else if (data.type === "transport-end") {
       addLog("Transport berakhir", payload.route || payload.source || "");
     } else if (data.type === "usage-empty") {
-      $('[data-slot="status"]').textContent = "API /usage tidak mengirim jendela kuota; menunggu metadata balasan.";
-      addLog("API usage kosong", "Tidak dibuat angka 0%");
+      if (!official) $('[data-slot="status"]').textContent = "API /usage kosong; menunggu metadata resmi dari balasan Claude.";
+      else $('[data-slot="status"]').textContent = "Kuota resmi terakhir tetap ditampilkan; menunggu pembaruan Claude.";
+      addLog("API usage kosong", "Tidak dibuat angka 0%; snapshot sebelumnya tetap dipakai.");
     } else if (data.type === "diagnostic") {
       addLog("Diagnostik", payload.code + (payload.detail ? ": " + payload.detail : ""));
       $('[data-slot="status"]').textContent = "Diagnostik: " + payload.code;
@@ -444,20 +541,16 @@
   });
 
   panel.addEventListener("click", event => {
-    const view = event.target.closest("[data-view]");
-    if (view) { currentView = view.dataset.view; renderCurrentView(); return; }
     const button = event.target.closest("[data-action]");
     if (!button) return;
     const action = button.dataset.action;
-    if (action === "compact") {
-      compact = !compact; panel.dataset.compact = String(compact);
-      safeWrite("cmu_v2_compact", compact);
-    } else if (action === "minimize") {
-      minimized = !minimized; panel.dataset.minimized = String(minimized);
-      safeWrite("cmu_v2_minimized", minimized);
+    if (action === "dock" || action === "minimize") {
+      showMiniDock();
     } else if (action === "close") {
       savePanelState();
       panel.style.display = "none";
+      miniDock.hidden = true;
+      dashboardHidden = true;
       window.__cmuV2Dashboard.hidden = true;
     } else if (action === "maximize") {
       maximized = !maximized;
@@ -561,20 +654,24 @@
     }
   }, 2500);
 
-  $('[data-slot="status"]').textContent = "Panel V2 aktif · menunggu data stream resmi.";
+  $('[data-slot="status"]').textContent = official
+    ? "Kuota resmi terakhir dimuat dari riwayat lokal."
+    : "Menunggu metadata kuota resmi dari balasan Claude.";
   renderCurrentView();
+  updateMiniDock();
   window.__cmuV2Dashboard = {
     panel,
+    miniDock,
     render: renderCurrentView,
     reopen() {
       if (panel.isConnected) {
-        panel.style.display = "";
         this.hidden = false;
-        renderCurrentView();
+        openFullPanel();
       }
     },
+    showMini: showMiniDock,
     estimate,
     history,
-    hidden: false
+    hidden: dashboardHidden
   };
 })();
