@@ -7,6 +7,13 @@
     node.textContent = "Claude Mini Monitor: " + message;
     node.dataset.state = state;
   };
+  const clearLaunchStatus = () => {
+    const node = document.getElementById("cmu-v2-launch-status");
+    if (!node) return;
+    node.style.transition = "opacity .25s ease";
+    node.style.opacity = "0";
+    setTimeout(() => node.remove(), 280);
+  };
   if (location.hostname !== "claude.ai") {
     status("buka claude.ai terlebih dahulu.", "error");
     alert("Buka claude.ai terlebih dahulu.");
@@ -15,6 +22,7 @@
   if (window.__cmuV2LoaderStarted && window.__cmuV2Dashboard?.panel?.isConnected) {
     window.__cmuV2Dashboard.reopen?.();
     status("dashboard sudah aktif.", "ok");
+    setTimeout(clearLaunchStatus, 1400);
     return;
   }
   window.__cmuV2LoaderStarted = true;
@@ -45,7 +53,8 @@
       for (const file of files) await load(file);
       if (!window.__cmuV2Dashboard?.panel?.isConnected) throw new Error("dashboard tidak terbentuk setelah semua modul dimuat.");
       if (!window.__cmuV2Bridge) throw new Error("bridge tidak berhasil dipasang.");
-      status("DASHBOARD AKTIF. Menunggu stream Claude untuk data kuota resmi.", "ok");
+      status("Dashboard aktif.", "ok");
+      setTimeout(clearLaunchStatus, 1800);
       console.info("[CMU V2] Dashboard and bridge installed.");
     } catch (error) {
       window.__cmuV2LoaderStarted = false;
