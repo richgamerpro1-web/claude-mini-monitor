@@ -23,16 +23,21 @@ const html = [
 ].join("");
 
 const nowS = Math.floor(Date.now() / 1000);
-const event = {
-  type: "message_limit",
-  message_limit: {
-    windows: {
-      "5h": { utilization: 0.21, resets_at: nowS + 3600, status: "within_limit" },
-      "7d": { utilization: 0.37, resets_at: nowS + 86400, status: "within_limit" }
+const reset5h = nowS + 3600;
+const reset7d = nowS + 86400;
+function sseFor(fiveHour, weekly) {
+  const event = {
+    type: "message_limit",
+    message_limit: {
+      windows: {
+        "5h": { utilization: fiveHour / 100, resets_at: reset5h, status: "within_limit" },
+        "7d": { utilization: weekly / 100, resets_at: reset7d, status: "within_limit" }
+      }
     }
-  }
-};
-const sse = "event: message_limit\ndata: " + JSON.stringify(event) + "\n\n";
+  };
+  return "event: message_limit\\ndata: " + JSON.stringify(event) + "\\n\\n";
+}
+let completionCount = 0;
 
 const server = createServer((req, res) => {
   const url = new URL(req.url, "http://claude.ai");
@@ -66,7 +71,9 @@ const server = createServer((req, res) => {
       "cache-control": "no-cache",
       "connection": "close"
     });
-    res.end(sse);
+    completionCount += 1;
+    const values = completionCount === 1 ? [21, 37] : [24, 41];
+    res.end(sseFor(values[0], values[1]));
     return;
   }
   if (url.pathname === "/api/organizations") {
@@ -144,14 +151,59 @@ try {
 
   // The Free-plan usage endpoint is empty; official percentages must come from SSE.
   await page.waitForTimeout(1600);
+  await page.evaluate(() => {
+    const main = document.querySelector("main");
+    const user = document.createElement("div");
+    user.setAttribute("data-testid", "user-message");
+    user.setAttribute("data-id", "estimate-user-1");
+    user.textContent = "Tolong hitung contoh penggunaan untuk pengujian monitor.";
+    const assistant = document.createElement("div");
+    assistant.setAttribute("data-testid", "assistant-message");
+    assistant.setAttribute("data-id", "estimate-assistant-1");
+    assistant.textContent = "Ini jawaban awal untuk menguji hitungan teks.";
+    main.append(user, assistant);
+  });
   await page.evaluate(async () => {
     await fetch("/api/organizations/org_test123/chat_conversations/conversation12345/completion", { method: "POST" });
-    return true;
   });
   await page.waitForFunction(() => {
     const panel = document.querySelector("#cmu-mobile-v3-panel");
     return panel && panel.innerText.includes("21%") && panel.innerText.includes("37%");
   }, null, { timeout: 10000 });
+
+  // Simulate a streamed answer growing after the first official quota snapshot.
+  await page.evaluate(() => {
+    const answer = document.querySelector('[data-testid="assistant-message"][data-id="estimate-assistant-1"]');
+    answer.textContent += " Tambahan isi jawaban yang harus masuk ke estimasi setelah baseline resmi dibuat.";
+  });
+  await page.waitForTimeout(1200);
+  const estimateBefore = await page.evaluate(() => {
+    const panel = document.querySelector("#cmu-mobile-v3-panel");
+    const card = [...panel.querySelectorAll(".m3-card")].find(x => x.querySelector(".m3-label")?.textContent === "Teks terlihat · 5 jam");
+    return Number(card?.querySelector(".m3-number")?.textContent.replace(/[^0-9]/g, "") || 0);
+  });
+  assert.ok(estimateBefore > 0, "5-hour text estimate should count answer growth after the official baseline");
+
+  // A later official percentage update in the same reset window must not erase estimates.
+  await page.evaluate(async () => {
+    await fetch("/api/organizations/org_test123/chat_conversations/conversation12345/completion", { method: "POST" });
+  });
+  await page.waitForFunction(() => {
+    const panel = document.querySelector("#cmu-mobile-v3-panel");
+    return panel && panel.innerText.includes("24%") && panel.innerText.includes("41%");
+  }, null, { timeout: 10000 });
+  await page.waitForTimeout(1100);
+  const estimateAfter = await page.evaluate(() => {
+    const panel = document.querySelector("#cmu-mobile-v3-panel");
+    const card = [...panel.querySelectorAll(".m3-card")].find(x => x.querySelector(".m3-label")?.textContent === "Teks terlihat · 5 jam");
+    const bar = panel.querySelector(".m3-card .m3-fill");
+    return {
+      tokens: Number(card?.querySelector(".m3-number")?.textContent.replace(/[^0-9]/g, "") || 0),
+      firstOfficialBar: bar?.style.width || ""
+    };
+  });
+  assert.ok(estimateAfter.tokens >= estimateBefore, "later official quota updates must preserve rolling estimates");
+  assert.equal(estimateAfter.firstOfficialBar, "24%", "official 5-hour bar must reflect the latest Claude percentage");
 
   // T0, T1, T2 and T3 must be recorded from the simulated reply.
   await page.locator('#cmu-mobile-v3-panel [data-view="evidence"]').click();
