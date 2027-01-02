@@ -29,6 +29,8 @@ Setelah membuat bookmark dari satu baris di file bookmarklet, buka `claude.ai` d
 - Menyajikan estimasi rolling 5 jam, 7 hari, dan total tersimpan.
 - Memisahkan draft composer; draft tidak ditambahkan ke riwayat pesan.
 - Rasio karakter/4 hanyalah perkiraan sederhana. Ini bukan tokenizer Claude dan bukan angka token resmi.
+- Estimasi teks tidak dipakai untuk menambah atau mengarang persentase kuota 5 jam/7 hari. Persentase pada bar hanya berasal dari Claude.
+- Render video, pemakaian tool, dan konteks tersembunyi dapat memakai token yang tidak tersedia di DOM. Tanpa angka pemakaian resmi dari Claude, browser tidak dapat memberi estimasi biaya video yang presisi; aktivitas/status render saja bukan token.
 
 ## Fitur UI
 

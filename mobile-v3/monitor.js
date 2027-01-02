@@ -8,7 +8,7 @@ if(location.hostname!=="claude.ai"){alert("Buka claude.ai terlebih dahulu.");ret
 const ID="cmu-mobile-v3-panel", FAB="cmu-mobile-v3-fab", STYLE="cmu-mobile-v3-style";
 const PREFIX="cmu_mobile_v3_org_", SETTINGS_KEY="cmu_mobile_v3_settings";
 const nativeFetch=window.fetch.bind(window), ORIGIN=location.origin, VERSION="3.2.0-mobile";
-const POLL=60000, DAY=C.DAY_MS, MAXLOG=60, MAXHISTORY=180, ESTIMATE_DISPLAY_SCALE=10000;
+const POLL=60000, DAY=C.DAY_MS, MAXLOG=60, MAXHISTORY=180;
 if(window.__CMU_MOBILE_V3_APP&&document.getElementById(ID)){window.__CMU_MOBILE_V3_APP.open();return;}
 document.getElementById(ID)?.remove();document.getElementById(FAB)?.remove();document.getElementById(STYLE)?.remove();
 
@@ -138,12 +138,10 @@ function card(title,name,data){
  const n=Math.max(0,Math.min(100,data.percent));
  return '<section class="m3-card m3-mini-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+percent(n)+'</div><div class="m3-track"><div class="m3-fill '+barClass(n)+'" style="width:'+n+'%"></div></div></section>';
 }
-function estimateBar(title,anchor,stats){
- if(!anchor||!stats)return '<section class="m3-card m3-mini-card"><div class="m3-label">'+title+'</div><div class="m3-number">—</div><div class="m3-track"><div class="m3-fill warn" style="width:0%"></div></div><div class="m3-sub">Menunggu data kuota resmi untuk titik awal.</div></section>';
+function estimateCard(title,stats){
  const raw=stats&&Number.isFinite(stats.estimatedTokens)?stats.estimatedTokens:0;
- const added=raw/ESTIMATE_DISPLAY_SCALE*100;
- const p=Math.max(0,Math.min(100,Math.round((anchor.basePercent+added)*10)/10));
- return '<section class="m3-card m3-mini-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+percent(p)+'</div><div class="m3-track"><div class="m3-fill warn" style="width:'+p+'%"></div></div><div class="m3-sub">Dasar resmi '+percent(anchor.basePercent)+' + '+raw.toLocaleString("id-ID")+' token perkiraan baru</div></section>';
+ const messages=stats&&Number.isFinite(stats.messages)?stats.messages:0;
+ return '<section class="m3-card m3-mini-card"><div class="m3-label">'+title+'</div><div class="m3-number">≈ '+raw.toLocaleString("id-ID")+'</div><div class="m3-sub">token teks · '+messages.toLocaleString("id-ID")+' pesan</div></section>';
 }
 function renderSummary(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
@@ -151,7 +149,7 @@ function renderSummary(){
  ensureEstimateAnchors();
  const now=Date.now(),a5=state.estimateAnchors.fiveHour,a7=state.estimateAnchors.weekly;
  const e5=C.estimateWindow(state.estimates,C.FIVE_HOURS_MS,now,a5),e7=C.estimateWindow(state.estimates,7*DAY,now,a7);
- target.innerHTML='<div class="m3-grid m3-mini-grid">'+card("5 jam","fiveHour",snapshot&&snapshot.fiveHour)+card("7 hari","weekly",snapshot&&snapshot.weekly)+estimateBar("Estimasi 5 jam",a5,e5)+estimateBar("Estimasi 7 hari",a7,e7)+'</div>';
+ target.innerHTML='<div class="m3-grid m3-mini-grid">'+card("Kuota resmi · 5 jam","fiveHour",snapshot&&snapshot.fiveHour)+card("Kuota resmi · 7 hari","weekly",snapshot&&snapshot.weekly)+estimateCard("Teks terlihat · 5 jam",e5)+estimateCard("Teks terlihat · 7 hari",e7)+'</div>';
 }
 function renderHistory(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
@@ -171,10 +169,10 @@ function renderChart(){
  target.innerHTML='<div class="m3-grid">'+
   card("Kuota resmi · 5 jam","fiveHour",snapshot&&snapshot.fiveHour)+
   card("Kuota resmi · 7 hari","weekly",snapshot&&snapshot.weekly)+
-  estimateBar("Estimasi teks · 5 jam",a5,e5)+
-  estimateBar("Estimasi teks · 7 hari",a7,e7)+
+  estimateCard("Estimasi teks · 5 jam",e5)+
+  estimateCard("Estimasi teks · 7 hari",e7)+
  '</div>'+
- '<div class="m3-note">Estimasi dimulai dari persentase resmi terakhir yang diterima. Pemakaian baru dihitung dari teks pesan serta aktivitas tool/proses yang terlihat di halaman, termasuk perubahan saat jawaban sedang dibuat. Skala tambahannya masih perkiraan tampilan: 10.000 token dipetakan ke 100 poin persentase, bukan rumus resmi Claude. Aktivitas tersembunyi yang tidak muncul di halaman tetap tidak bisa dihitung.</div>';
+ '<div class="m3-note">Angka persentase hanya berasal dari kuota resmi Claude. Estimasi token teks dihitung terpisah dari karakter pesan yang terlihat (perkiraan karakter/4), bukan tokenisasi atau penggunaan resmi. Output render video dan aktivitas tool dapat memakai token yang tidak terlihat di halaman, jadi estimasi ini tidak dapat memastikan biaya atau sisa kuotanya.</div>';
 }
 function renderSettings(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
@@ -387,53 +385,6 @@ function messageKey(node,r,i,text){
  const row=node.closest('[data-testid="transcript-row"][data-index]');if(row)return conversationId+"|"+r+"|row:"+row.dataset.index;
  return conversationId+"|"+r+"|idx:"+i;
 }
-const TOOL_ACTIVITY_PATTERN=/^(?:membaca(?:\s+(?:berkas|file))?|menjalankan(?:\s+perintah)?|perintah\s+dijalankan|memproses|mencari|memeriksa|mengedit|menulis|membuat|membuka|mengunduh|menyiapkan|membangun|menyimpan|memasang|menggunakan|menelusuri|checking|setting\s+up|reading|running(?:\s+command)?|executing|searching|creating|editing|writing|looking|inspecting|processing|analyzing|reviewing|opening|fetching|loading|calling|waiting|preparing|building|updating|installing|compiling|planning|downloading|saving|browsing|using|tool(?:\s+use|\s+call)?|running\s+tool)\b/i;
-function activityVisible(node){
- if(!node||panel.contains(node)||!node.isConnected)return false;
- if(node.closest('[contenteditable="true"],textarea,input,nav,header,footer,aside,[data-testid="user-message"],[data-testid="human-message"],[data-testid="message-human"],.font-user-message'))return false;
- if(node.closest(".standard-markdown,.progressive-markdown,.markdown,.prose"))return false;
- try{return node.getClientRects().length>0;}catch{return false;}
-}
-function activityText(node){
- return String(node&&("innerText" in node?node.innerText:node.textContent)||"").replace(/\s+/g," ").trim();
-}
-function activityPathKey(node,scope){
- const parts=[];let current=node,depth=0;
- while(current&&current!==scope&&depth++<8){
-  const tag=String(current.tagName||"div").toLowerCase();
-  const identity=current.getAttribute&&(current.getAttribute("data-testid")||current.getAttribute("data-cds")||current.id||current.getAttribute("aria-label"));
-  const classKey=current.classList?Array.from(current.classList).slice(0,2).join("."):"";
-  let index=0;
-  if(current.parentElement){
-   for(const sibling of current.parentElement.children){if(sibling===current)break;if(sibling.tagName===current.tagName)index++;}
-  }
-  parts.unshift(tag+":"+(identity||classKey||"node")+":"+index);
-  current=current.parentElement;
- }
- return conversationId+"|tool|"+parts.join("/");
-}
-function toolActivityNodes(){
- const scope=document.querySelector("main")||document.body;
- const found=new Set();
- const explicit='[data-testid*="tool" i],[data-testid*="activity" i],[data-testid*="task" i],[data-testid*="progress" i],[data-testid*="artifact" i],[data-cds*="tool" i],[class*="tool-use" i],[class*="tool-result" i],[class*="activity" i],[class*="task" i],[role="status"],[aria-live]';
- try{scope.querySelectorAll(explicit).forEach(n=>{if(activityVisible(n))found.add(n);});}catch{}
- // Fallback for Claude's visible progress rows, whose DOM attributes can change.
- const scan=Array.from(scope.querySelectorAll("div,span,p,button")).slice(-2500);
- for(const n of scan){
-  if(!activityVisible(n))continue;
-  const raw=String(n.innerText||n.textContent||"").trim();
-  if(!raw||raw.length>500||raw.includes("\n"))continue;
-  const txt=raw.replace(/\s+/g," ").trim();
-  if(TOOL_ACTIVITY_PATTERN.test(txt))found.add(n);
- }
- const all=Array.from(found);
- return all.filter(node=>{
-  const txt=activityText(node);
-  if(!txt||txt.length>6000)return false;
-  // Prefer the most specific visible row when wrappers repeat the same text.
-  return !all.some(other=>other!==node&&node.contains(other)&&activityText(other).length>=12);
- });
-}
 function captureMessages(seed){
  const list=roots(),now=Date.now();let changed=false;
  for(let i=0;i<list.length;i++){const n=list[i],r=role(n),txt=textOf(n);if(!txt)continue;const key=messageKey(n,r,i,txt);
@@ -442,14 +393,6 @@ function captureMessages(seed){
   if(baseline.has(key)&&!existing)continue;
   if(existing&&existing.chars===txt.length)continue;
   state.estimates=C.updateEstimateEvent(state.estimates,{key:key,role:r,chars:txt.length,at:now},1200);baseline.add(key);changed=true;
- }
- for(let i=0,activities=toolActivityNodes();i<activities.length;i++){
-  const node=activities[i],txt=activityText(node);if(!txt)continue;
-  const key=activityPathKey(node,document.querySelector("main")||document.body);
-  if(seed){baseline.add(key);continue;}
-  const existing=state.estimates.find(item=>item.key===key);
-  if(existing&&existing.chars===txt.length)continue;
-  state.estimates=C.updateEstimateEvent(state.estimates,{key:key,role:"assistant",chars:txt.length,at:now},1200);baseline.add(key);changed=true;
  }
  if(changed){persist();if(minimized||view==="summary")renderSummary();else if(view==="chart")renderChart();}
 }
