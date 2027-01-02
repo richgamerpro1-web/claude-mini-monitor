@@ -387,7 +387,7 @@ function messageKey(node,r,i,text){
  const row=node.closest('[data-testid="transcript-row"][data-index]');if(row)return conversationId+"|"+r+"|row:"+row.dataset.index;
  return conversationId+"|"+r+"|idx:"+i;
 }
-const TOOL_ACTIVITY_PATTERN=/^(?:membaca(?:\\s+(?:berkas|file))?|menjalankan(?:\\s+perintah)?|perintah\\s+dijalankan|memproses|mencari|memeriksa|mengedit|menulis|membuat|checking|setting\\s+up|reading|running(?:\\s+command)?|executing|searching|creating|editing|writing|looking|inspecting|processing|analyzing|reviewing|opening|fetching|loading|calling|waiting|tool(?:\\s+use)?|running\\s+tool)\\b/i;
+const TOOL_ACTIVITY_PATTERN=/^(?:membaca(?:\s+(?:berkas|file))?|menjalankan(?:\s+perintah)?|perintah\s+dijalankan|memproses|mencari|memeriksa|mengedit|menulis|membuat|checking|setting\s+up|reading|running(?:\s+command)?|executing|searching|creating|editing|writing|looking|inspecting|processing|analyzing|reviewing|opening|fetching|loading|calling|waiting|tool(?:\s+use)?|running\s+tool)\b/i;
 function activityVisible(node){
  if(!node||panel.contains(node)||!node.isConnected)return false;
  if(node.closest('[contenteditable="true"],textarea,input,nav,header,footer,aside,[data-testid="user-message"],[data-testid="human-message"],[data-testid="message-human"],.font-user-message'))return false;
@@ -395,7 +395,7 @@ function activityVisible(node){
  try{return node.getClientRects().length>0;}catch{return false;}
 }
 function activityText(node){
- return String(node&&("innerText" in node?node.innerText:node.textContent)||"").replace(/\\s+/g," ").trim();
+ return String(node&&("innerText" in node?node.innerText:node.textContent)||"").replace(/\s+/g," ").trim();
 }
 function activityPathKey(node,scope){
  const parts=[];let current=node,depth=0;
@@ -422,8 +422,8 @@ function toolActivityNodes(){
  for(const n of scan){
   if(!activityVisible(n))continue;
   const raw=String(n.innerText||n.textContent||"").trim();
-  if(!raw||raw.length>500||raw.includes("\\n"))continue;
-  const txt=raw.replace(/\\s+/g," ").trim();
+  if(!raw||raw.length>500||raw.includes("\n"))continue;
+  const txt=raw.replace(/\s+/g," ").trim();
   if(TOOL_ACTIVITY_PATTERN.test(txt))found.add(n);
  }
  const all=Array.from(found);
