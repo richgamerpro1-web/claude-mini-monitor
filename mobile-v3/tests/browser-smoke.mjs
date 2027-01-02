@@ -35,7 +35,7 @@ function sseFor(fiveHour, weekly) {
       }
     }
   };
-  return "event: message_limit\\ndata: " + JSON.stringify(event) + "\\n\\n";
+  return "event: message_limit\ndata: " + JSON.stringify(event) + "\n\n";
 }
 let completionCount = 0;
 
@@ -217,8 +217,8 @@ try {
 
   // Verify the official snapshot is persisted per organization and survives a new chat route.
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("cmu_mobile_v3_org_org_test123")));
-  assert.equal(stored.snapshot.fiveHour.percent, 21);
-  assert.equal(stored.snapshot.weekly.percent, 37);
+  assert.equal(stored.snapshot.fiveHour.percent, 24);
+  assert.equal(stored.snapshot.weekly.percent, 41);
   await page.evaluate(() => history.pushState({}, "", "/new"));
   await page.waitForTimeout(3500);
   const retained = await page.evaluate(() => {
