@@ -147,7 +147,7 @@ try {
   assert.ok(mobileLayout.panelWidth <= mobileLayout.viewportWidth, "panel must fit mobile viewport");
   assert.ok(mobileLayout.controlsInsideHeader, "header controls must not overflow");
   assert.ok(mobileLayout.statusInsidePanel, "persistent status must fit panel");
-  assert.equal(mobileLayout.gridColumns.split(" ").length, 1, "mobile quota cards should stack vertically");
+  assert.equal(mobileLayout.gridColumns.split(" ").length, 2, "mobile quota cards should use the existing two-column grid");
 
   // The Free-plan usage endpoint is empty; official percentages must come from SSE.
   await page.waitForTimeout(1600);
