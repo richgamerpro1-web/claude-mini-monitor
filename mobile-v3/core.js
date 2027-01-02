@@ -301,7 +301,7 @@
       if (!item || !Number.isFinite(item.at) || item.at > t) continue;
       const updatedAt = Number.isFinite(item.updatedAt) ? item.updatedAt : item.at;
       let delta = 0;
-      if (item.at >= Math.max(cutoff, anchorAt)) {
+      if (item.at > Math.max(cutoff, anchorAt)) {
         delta = Math.max(0, Number(item.chars) || 0);
       } else if (updatedAt >= Math.max(cutoff, anchorAt)) {
         // A message was already visible at the official baseline, but its streamed
