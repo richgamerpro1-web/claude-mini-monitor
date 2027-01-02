@@ -350,15 +350,15 @@ function installBridge(){
   XHR.prototype.send=function(){
    const xhr=this,info=xhr.__cmuV3Info;
    if(info){
-    const org=info.path.match(/^\\/api\\/organizations\\/([A-Za-z0-9_-]{1,64})\\//);if(org)loadOrg(org[1]);
-    const completion=info.method==="POST"&&/\\/api\\/organizations\\/[^/]+\\/chat_conversations\\/[^/]+\\/(?:retry_)?completion$/.test(info.path);
+    const org=info.path.match(/^\/api\/organizations\/([A-Za-z0-9_-]{1,64})\//);if(org)loadOrg(org[1]);
+    const completion=info.method==="POST"&&/\/api\/organizations\/[^/]+\/chat_conversations\/[^/]+\/(?:retry_)?completion$/.test(info.path);
     if(completion)evidence("T0","XHR completion terdeteksi");
     xhr.addEventListener("load",()=>{
      try{
       const body=typeof xhr.responseText==="string"?xhr.responseText:"";
       if(completion&&body){
        let found=false;
-       for(const line of body.split(/\\r?\\n/)){
+       for(const line of body.split(/\r?\n/)){
         if(!line.startsWith("data:"))continue;
         const raw=line.slice(5).trim();if(!raw||raw==="[DONE]")continue;
         try{const data=JSON.parse(raw);if(data&&data.message_limit){onMessageLimit(data.message_limit,"message_limit-xhr");found=true;}}catch{}
