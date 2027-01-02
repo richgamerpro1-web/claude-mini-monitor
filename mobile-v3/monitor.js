@@ -67,7 +67,8 @@ style.textContent=
 "#"+ID+" .m3-log{max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1220;border-radius:8px;padding:8px;font:10px/1.45 ui-monospace,monospace}"+
 "#"+ID+" .m3-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}"+
 "#"+ID+" .m3-note{padding:8px;border-radius:8px;background:#263449;color:#c8d5e8;font-size:10px}"+
-"#"+ID+"[data-minimized=true] .m3-body{display:grid;padding:5px 7px;gap:0;max-height:none;overflow:hidden}"+
+"#"+ID+"[data-minimized=true]{width:min(292px,calc(100vw - 16px))!important;max-width:calc(100vw - 16px)!important;height:auto!important;max-height:none!important;min-height:0!important;resize:none!important;border-radius:9px}"+
+"#"+ID+"[data-minimized=true] .m3-body{display:grid;padding:3px 5px;gap:0;max-height:none;overflow:hidden;flex:0 0 auto}"+
 "#"+ID+"[data-minimized=true] .m3-status,#"+ID+"[data-minimized=true] .m3-tabs{display:none}"+
 "#"+ID+"[data-minimized=true] .m3-head{padding:4px 7px;gap:4px;flex-wrap:nowrap}"+
 "#"+ID+"[data-minimized=true] .m3-title{font-size:10px;flex:1 1 auto;white-space:nowrap}"+
@@ -78,7 +79,8 @@ style.textContent=
 "#"+ID+"[data-minimized=true] .m3-mini-card{padding:4px 5px;border-radius:6px}"+
 "#"+ID+"[data-minimized=true] .m3-mini-card .m3-label{font-size:8px;white-space:nowrap}"+
 "#"+ID+"[data-minimized=true] .m3-mini-card .m3-number{font-size:12px;margin:1px 0}"+
-"#"+ID+"[data-minimized=true] .m3-mini-card .m3-track{height:3px;margin-top:2px}"+
+"#"+ID+"[data-minimized=true] .m3-mini-card .m3-track{height:2px;margin-top:2px}"+
+"#"+ID+"[data-minimized=true] .m3-mini-card .m3-fill{transition:none}"+
 "#"+ID+"[data-compact=true] .m3-tabs,#"+ID+"[data-compact=true] .m3-estimates,#"+ID+"[data-compact=true] .m3-details{display:none}"+
 "#"+ID+"[data-maximized=true]{left:3vw!important;top:4vh!important;right:auto!important;bottom:auto!important;width:94vw!important;height:90vh!important;max-height:90vh!important;resize:none}"+
 "#"+ID+" .m3-mini-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#"+ID+" .m3-mini-card{padding:8px;border-radius:9px}#"+ID+" .m3-mini-card .m3-number{font-size:19px;margin:2px 0}#"+ID+" .m3-mini-card .m3-track{height:5px;margin-top:5px}"+
@@ -377,11 +379,11 @@ panel.addEventListener("click",event=>{
  const tab=event.target.closest("[data-view]");if(tab){view=tab.dataset.view;panel.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.view===view)));render();return;}
  const button=event.target.closest("[data-action]");if(!button)return;const a=button.dataset.action;
  if(a==="close")closePanel();
- else if(a==="minimize"){minimized=!minimized;panel.dataset.minimized=String(minimized);jsonWrite("cmu_mobile_v3_minimized",minimized);render();}
+ else if(a==="minimize"){if(!minimized){const r=panel.getBoundingClientRect();normalRect={left:r.left,top:r.top,width:r.width,height:r.height};minimized=true;panel.style.width=Math.min(292,innerWidth-16)+"px";panel.style.height="auto";}else{minimized=false;if(normalRect){panel.style.width=Math.min(innerWidth-16,Math.max(280,normalRect.width))+"px";panel.style.height=normalRect.height>0?normalRect.height+"px":"auto";}}panel.dataset.minimized=String(minimized);jsonWrite("cmu_mobile_v3_minimized",minimized);render();}
  else if(a==="compact"){compact=!compact;panel.dataset.compact=String(compact);jsonWrite("cmu_mobile_v3_compact",compact);}
  else if(a==="maximize"){maxed=!maxed;if(maxed){const r=panel.getBoundingClientRect();normalRect={left:r.left,top:r.top,width:r.width,height:r.height};panel.dataset.maximized="true";}else{panel.dataset.maximized="false";if(normalRect){panel.style.left=normalRect.left+"px";panel.style.top=normalRect.top+"px";panel.style.right="auto";panel.style.bottom="auto";panel.style.width=normalRect.width+"px";panel.style.height=normalRect.height+"px";}}}
- else if(a==="smaller")panel.style.width=Math.max(280,panel.getBoundingClientRect().width-24)+"px";
- else if(a==="larger")panel.style.width=Math.min(innerWidth-12,panel.getBoundingClientRect().width+24)+"px";
+ else if(a==="smaller"){const w=Math.max(220,panel.getBoundingClientRect().width-30);panel.style.width=w+"px";jsonWrite("cmu_mobile_v3_position",{left:panel.getBoundingClientRect().left,top:panel.getBoundingClientRect().top,width:w,height:panel.getBoundingClientRect().height});}
+ else if(a==="larger"){const w=Math.min(innerWidth-16,panel.getBoundingClientRect().width+30);panel.style.width=w+"px";jsonWrite("cmu_mobile_v3_position",{left:panel.getBoundingClientRect().left,top:panel.getBoundingClientRect().top,width:w,height:panel.getBoundingClientRect().height});}
  else if(a==="refresh")refreshUsage();
  else if(a==="open-usage")window.open("https://claude.ai/settings/usage","_blank","noopener");
  else if(a==="save-settings"){
@@ -406,19 +408,22 @@ head.addEventListener("pointerdown",e=>{
  drag={pointerId:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top};
  try{head.setPointerCapture(e.pointerId);}catch{}
 });
-head.addEventListener("pointermove",e=>{
- if(!drag||drag.pointerId!==e.pointerId)return;
+const moveDrag=e=>{
+ if(!drag||(e.pointerId!==undefined&&drag.pointerId!==e.pointerId))return;
+ if(e.cancelable)e.preventDefault();
  const x=Math.max(0,Math.min(innerWidth-panel.offsetWidth,e.clientX-drag.x));
- const y=Math.max(0,Math.min(innerHeight-60,e.clientY-drag.y));
+ const y=Math.max(0,Math.min(innerHeight-panel.offsetHeight,e.clientY-drag.y));
  panel.style.left=x+"px";panel.style.top=y+"px";panel.style.right="auto";panel.style.bottom="auto";
-});
+};
 const stopDrag=e=>{
- if(!drag||(e&&drag.pointerId!==e.pointerId))return;
+ if(!drag||(e&&e.pointerId!==undefined&&drag.pointerId!==e.pointerId))return;
  drag=null;
  const r=panel.getBoundingClientRect();
  jsonWrite("cmu_mobile_v3_position",{left:r.left,top:r.top,width:r.width,height:r.height});
 };
-head.addEventListener("pointerup",stopDrag);head.addEventListener("pointercancel",stopDrag);
+document.addEventListener("pointermove",moveDrag,{passive:false});
+document.addEventListener("pointerup",stopDrag);
+document.addEventListener("pointercancel",stopDrag);
 document.addEventListener("input",inputHandler,true);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshUsage();});
 window.addEventListener("pagehide",persist);
