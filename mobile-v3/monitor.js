@@ -388,13 +388,15 @@ function messageKey(node,r,i,text){
  return conversationId+"|"+r+"|idx:"+i;
 }
 function captureMessages(seed){
- const list=roots(),now=Date.now();
+ const list=roots(),now=Date.now();let changed=false;
  for(let i=0;i<list.length;i++){const n=list[i],r=role(n),txt=textOf(n);if(!txt)continue;const key=messageKey(n,r,i,txt);
   if(seed){baseline.add(key);continue;}
-  if(baseline.has(key)&&!state.estimates.some(item=>item.key===key))continue;
-  state.estimates=C.updateEstimateEvent(state.estimates,{key:key,role:r,chars:txt.length,at:now},1200);baseline.add(key);
+  const existing=state.estimates.find(item=>item.key===key);
+  if(baseline.has(key)&&!existing)continue;
+  if(existing&&existing.chars===txt.length)continue;
+  state.estimates=C.updateEstimateEvent(state.estimates,{key:key,role:r,chars:txt.length,at:now},1200);baseline.add(key);changed=true;
  }
- persist();if(view==="summary")renderSummary();
+ if(changed){persist();if(minimized||view==="summary")renderSummary();else if(view==="chart")renderChart();}
 }
 function finishReply(source){
  generationActive=false;evidence("T3",source);if(captureTimer)clearTimeout(captureTimer);
