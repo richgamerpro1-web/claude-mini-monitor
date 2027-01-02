@@ -67,7 +67,18 @@ style.textContent=
 "#"+ID+" .m3-log{max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1220;border-radius:8px;padding:8px;font:10px/1.45 ui-monospace,monospace}"+
 "#"+ID+" .m3-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}"+
 "#"+ID+" .m3-note{padding:8px;border-radius:8px;background:#263449;color:#c8d5e8;font-size:10px}"+
-"#"+ID+"[data-minimized=true] .m3-body{display:none}"+
+"#"+ID+"[data-minimized=true] .m3-body{display:grid;padding:5px 7px;gap:0;max-height:none;overflow:hidden}"+
+"#"+ID+"[data-minimized=true] .m3-status,#"+ID+"[data-minimized=true] .m3-tabs{display:none}"+
+"#"+ID+"[data-minimized=true] .m3-head{padding:4px 7px;gap:4px;flex-wrap:nowrap}"+
+"#"+ID+"[data-minimized=true] .m3-title{font-size:10px;flex:1 1 auto;white-space:nowrap}"+
+"#"+ID+"[data-minimized=true] .m3-controls{flex:0 0 auto;gap:3px}"+
+"#"+ID+"[data-minimized=true] .m3-controls button:not([data-action=minimize]):not([data-action=close]){display:none}"+
+"#"+ID+"[data-minimized=true] .m3-controls button{min-height:24px;padding:1px 6px;font-size:11px}"+
+"#"+ID+"[data-minimized=true] .m3-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}"+
+"#"+ID+"[data-minimized=true] .m3-mini-card{padding:4px 5px;border-radius:6px}"+
+"#"+ID+"[data-minimized=true] .m3-mini-card .m3-label{font-size:8px;white-space:nowrap}"+
+"#"+ID+"[data-minimized=true] .m3-mini-card .m3-number{font-size:12px;margin:1px 0}"+
+"#"+ID+"[data-minimized=true] .m3-mini-card .m3-track{height:3px;margin-top:2px}"+
 "#"+ID+"[data-compact=true] .m3-tabs,#"+ID+"[data-compact=true] .m3-estimates,#"+ID+"[data-compact=true] .m3-details{display:none}"+
 "#"+ID+"[data-maximized=true]{left:3vw!important;top:4vh!important;right:auto!important;bottom:auto!important;width:94vw!important;height:90vh!important;max-height:90vh!important;resize:none}"+
 "#"+ID+" .m3-mini-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#"+ID+" .m3-mini-card{padding:8px;border-radius:9px}#"+ID+" .m3-mini-card .m3-number{font-size:19px;margin:2px 0}#"+ID+" .m3-mini-card .m3-track{height:5px;margin-top:5px}"+
@@ -158,7 +169,7 @@ function renderEvidence(){
  '<section class="m3-card"><strong>Log teknis</strong><div class="m3-log">'+esc(logs||"Belum ada log.")+'</div><div class="m3-actions"><button data-action="copy-log">Salin log</button><button data-action="clear-log">Hapus log</button></div></section>';
 }
 function render(){
- if(view==="summary")renderSummary();else if(view==="chart")renderChart();else if(view==="history")renderHistory();else if(view==="settings")renderSettings();else renderEvidence();
+ if(minimized)renderSummary();else if(view==="summary")renderSummary();else if(view==="chart")renderChart();else if(view==="history")renderHistory();else if(view==="settings")renderSettings();else renderEvidence();
  panel.dataset.minimized=String(minimized);panel.dataset.compact=String(compact);
 }
 function changeView(next){view=next;panel.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.view===view)));render();}
@@ -366,7 +377,7 @@ panel.addEventListener("click",event=>{
  const tab=event.target.closest("[data-view]");if(tab){view=tab.dataset.view;panel.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.view===view)));render();return;}
  const button=event.target.closest("[data-action]");if(!button)return;const a=button.dataset.action;
  if(a==="close")closePanel();
- else if(a==="minimize"){minimized=!minimized;panel.dataset.minimized=String(minimized);jsonWrite("cmu_mobile_v3_minimized",minimized);}
+ else if(a==="minimize"){minimized=!minimized;panel.dataset.minimized=String(minimized);jsonWrite("cmu_mobile_v3_minimized",minimized);render();}
  else if(a==="compact"){compact=!compact;panel.dataset.compact=String(compact);jsonWrite("cmu_mobile_v3_compact",compact);}
  else if(a==="maximize"){maxed=!maxed;if(maxed){const r=panel.getBoundingClientRect();normalRect={left:r.left,top:r.top,width:r.width,height:r.height};panel.dataset.maximized="true";}else{panel.dataset.maximized="false";if(normalRect){panel.style.left=normalRect.left+"px";panel.style.top=normalRect.top+"px";panel.style.right="auto";panel.style.bottom="auto";panel.style.width=normalRect.width+"px";panel.style.height=normalRect.height+"px";}}}
  else if(a==="smaller")panel.style.width=Math.max(280,panel.getBoundingClientRect().width-24)+"px";
