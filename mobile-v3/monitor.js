@@ -474,7 +474,8 @@ installBridge();setTimeout(()=>captureMessages(true),1400);
 const cOrg=cookieOrg();if(cOrg)loadOrg(cOrg);
 discoverOrg().then(()=>refreshUsage());
 routeTimer=setInterval(routeCheck,3000);
-// Capture visible transcript independently of transport detection: Claude may stream through a transport that does not expose generationActive.\n streamCaptureTimer=setInterval(()=>{if(!document.hidden)captureMessages(false);},1200);
+// Capture visible transcript independently of transport detection: Claude may stream through a transport that does not expose generationActive.
+streamCaptureTimer=setInterval(()=>{if(!document.hidden)captureMessages(false);},1200);
 pollTimer=setInterval(()=>{if(!document.hidden)refreshUsage();},POLL);
 clockTimer=setInterval(tick,30000);
 fab.addEventListener("click",openPanel);
