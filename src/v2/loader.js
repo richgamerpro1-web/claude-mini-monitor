@@ -43,7 +43,7 @@
   const load = (file) => new Promise((resolve, reject) => {
     status("memuat " + file + "…");
     const script = document.createElement("script");
-    script.src = base + file + "?v=cmu-mobile-fix-20270101";
+    script.src = base + file + "?v=cmu-mobile-fix-20270102-r2";
     script.onload = () => { script.remove(); resolve(); };
     script.onerror = () => { script.remove(); reject(new Error("Gagal memuat " + file)); };
     (document.head || document.documentElement).appendChild(script);
