@@ -54,13 +54,27 @@
   const style = document.createElement("style");
   style.id = "cmu-v2-style";
   style.textContent = `
-    #cmu-v2-panel{position:fixed;z-index:2147483647;right:14px;bottom:14px;width:min(370px,calc(100vw - 20px));min-width:260px;min-height:180px;max-width:calc(100vw - 12px);max-height:84vh;resize:both;overflow:auto;background:#151923;color:#f5f6f8;border:1px solid #394151;border-radius:14px;box-shadow:0 12px 38px #0008;font:13px/1.45 system-ui,-apple-system,Arial,sans-serif}
+    #cmu-v2-panel{position:fixed;z-index:2147483647;right:14px;bottom:14px;width:min(390px,calc(100vw - 16px));min-width:0;min-height:0;max-width:calc(100vw - 16px);max-height:min(78vh,680px);resize:both;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#151923;color:#f5f6f8;border:1px solid #394151;border-radius:14px;box-shadow:0 12px 38px #0008;font:13px/1.45 system-ui,-apple-system,Arial,sans-serif}
     #cmu-v2-panel *{box-sizing:border-box}#cmu-v2-panel button,#cmu-v2-panel input{font:inherit}
-    #cmu-v2-panel button{cursor:pointer;border:1px solid #485164;background:#252d3b;color:#f5f6f8;border-radius:8px;padding:6px 9px}
-    #cmu-v2-panel button:active{transform:scale(.98)}#cmu-v2-panel .v2-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#202735;position:sticky;top:0;z-index:2;cursor:move}
-    #cmu-v2-panel .v2-head strong{font-size:14px}#cmu-v2-panel .v2-controls{display:flex;gap:5px}
-    #cmu-v2-panel .v2-body{padding:10px;display:grid;gap:9px}#cmu-v2-panel .v2-status{color:#b6c2d6;font-size:11px}
-    #cmu-v2-panel .v2-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    #cmu-v2-panel button{cursor:pointer;border:1px solid #485164;background:#252d3b;color:#f5f6f8;border-radius:8px;padding:6px 9px;min-height:34px;touch-action:manipulation}
+    #cmu-v2-panel button:active{transform:scale(.98)}#cmu-v2-panel .v2-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px;padding:10px 12px;background:#202735;position:sticky;top:0;z-index:2;cursor:move}
+    #cmu-v2-panel .v2-head strong{font-size:14px}#cmu-v2-panel .v2-controls{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+    #cmu-v2-panel .v2-body{padding:10px;display:grid;gap:9px}#cmu-v2-panel .v2-status{color:#b6c2d6;font-size:11px;overflow-wrap:anywhere}
+    #cmu-v2-panel .v2-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    #cmu-v2-panel .v2-card{min-width:0;overflow-wrap:anywhere}
+    @media(max-width:600px){
+      #cmu-v2-panel{left:8px!important;right:8px!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;top:auto!important;width:auto!important;max-width:none!important;max-height:min(72vh,620px)!important;max-height:min(72dvh,620px)!important;min-height:0!important;height:auto!important;resize:none!important;border-radius:14px}
+      #cmu-v2-panel .v2-head{cursor:default;padding:9px}
+      #cmu-v2-panel .v2-head strong{font-size:12px}
+      #cmu-v2-panel .v2-controls{gap:3px}
+      #cmu-v2-panel .v2-controls button{min-width:30px;padding:5px 7px}
+      #cmu-v2-panel .v2-body{padding:8px;gap:8px}
+      #cmu-v2-panel .v2-grid{gap:6px}
+      #cmu-v2-panel .v2-card{padding:8px}
+      #cmu-v2-panel .v2-number{font-size:21px}
+      #cmu-v2-panel .v2-tabs{gap:4px}
+      #cmu-v2-panel .v2-tabs button{padding:6px 8px;white-space:nowrap}
+    }
     #cmu-v2-panel .v2-card{background:#202735;border:1px solid #364154;border-radius:10px;padding:10px;min-width:0}
     #cmu-v2-panel .v2-label{color:#aeb9cb;font-size:11px}#cmu-v2-panel .v2-number{font-size:23px;font-weight:750;letter-spacing:-.4px;margin-top:2px}
     #cmu-v2-panel .v2-sub{color:#aeb9cb;font-size:10px;word-break:break-word}
@@ -117,7 +131,8 @@
       height: rect.height
     });
   }
-  if (savedPanelState && Number.isFinite(savedPanelState.left) && Number.isFinite(savedPanelState.top)) {
+  // Restore custom desktop placement only. On phones, always use the centered bottom-sheet layout.
+  if (innerWidth > 600 && savedPanelState && Number.isFinite(savedPanelState.left) && Number.isFinite(savedPanelState.top)) {
     panel.style.left = Math.max(0, Math.min(innerWidth - 180, savedPanelState.left)) + "px";
     panel.style.top = Math.max(0, Math.min(innerHeight - 64, savedPanelState.top)) + "px";
     panel.style.right = "auto";
