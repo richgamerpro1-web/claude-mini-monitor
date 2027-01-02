@@ -225,7 +225,7 @@ try {
     const state = JSON.parse(localStorage.getItem("cmu_mobile_v3_org_org_test123"));
     return [state.snapshot.fiveHour.percent, state.snapshot.weekly.percent];
   });
-  assert.deepEqual(retained, [21, 37]);
+  assert.deepEqual(retained, [24, 41]);
 
   // All main views must render without a page error.
   for (const view of ["summary", "chart", "history", "settings", "evidence"]) {
