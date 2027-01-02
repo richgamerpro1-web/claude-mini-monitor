@@ -143,7 +143,7 @@ function estimateCard(title,stats){
  const raw=stats&&Number.isFinite(stats.estimatedTokens)?stats.estimatedTokens:0;
  const messages=stats&&Number.isFinite(stats.messages)?stats.messages:0;
  const pct=raw?Math.min(100,Math.round(raw/ESTIMATE_DISPLAY_CAP*100)):0;
- return '<section class="m3-card m3-mini-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+(raw?'≈ '+pct+'%':'—%')+'</div><div class="m3-track"><div class="m3-fill warn" style="width:'+pct+'%"></div></div><div class="m3-sub">≈ '+raw.toLocaleString("id-ID")+' token · '+messages.toLocaleString("id-ID")+' pesan · skala estimasi 10.000 token, bukan kuota resmi</div></section>';
+ return '<section class="m3-card m3-mini-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+pct+'%</div><div class="m3-track"><div class="m3-fill warn" style="width:'+pct+'%"></div></div><div class="m3-sub">≈ '+raw.toLocaleString("id-ID")+' token · '+messages.toLocaleString("id-ID")+' pesan · skala estimasi 10.000 token, bukan kuota resmi</div></section>';
 }
 function renderSummary(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
@@ -352,19 +352,40 @@ function installBridge(){
    if(info){
     const org=info.path.match(/^\/api\/organizations\/([A-Za-z0-9_-]{1,64})\//);if(org)loadOrg(org[1]);
     const completion=info.method==="POST"&&/\/api\/organizations\/[^/]+\/chat_conversations\/[^/]+\/(?:retry_)?completion$/.test(info.path);
+    const timeline=/\/claudeai-rpc\/[\w.]*ConversationService\/StreamTimeline$/.test(info.path);
     if(completion)evidence("T0","XHR completion terdeteksi");
+    if(timeline)evidence("T0","XHR StreamTimeline terdeteksi");
     xhr.addEventListener("load",()=>{
      try{
-      const body=typeof xhr.responseText==="string"?xhr.responseText:"";
-      if(completion&&body){
-       let found=false;
-       for(const line of body.split(/\r?\n/)){
-        if(!line.startsWith("data:"))continue;
-        const raw=line.slice(5).trim();if(!raw||raw==="[DONE]")continue;
-        try{const data=JSON.parse(raw);if(data&&data.message_limit){onMessageLimit(data.message_limit,"message_limit-xhr");found=true;}}catch{}
+      if(completion){
+       let body="";try{body=typeof xhr.responseText==="string"?xhr.responseText:"";}catch{}
+       if(body){
+        let found=false;
+        for(const line of body.split(/\r?\n/)){
+         if(!line.startsWith("data:"))continue;
+         const raw=line.slice(5).trim();if(!raw||raw==="[DONE]")continue;
+         try{const data=JSON.parse(raw);if(data&&data.message_limit){onMessageLimit(data.message_limit,"message_limit-xhr");found=true;}}catch{}
+        }
+        if(!found&&xhr.status>=400){try{const data=JSON.parse(body),inner=data&&data.error&&data.error.message,parsed=typeof inner==="string"?JSON.parse(inner):inner;if(parsed&&parsed.windows)onMessageLimit(parsed,"limit-refusal-xhr");}catch{}}
        }
-       if(!found&&xhr.status>=400){try{const data=JSON.parse(body),inner=data&&data.error&&data.error.message,parsed=typeof inner==="string"?JSON.parse(inner):inner;if(parsed&&parsed.windows)onMessageLimit(parsed,"limit-refusal-xhr");}catch{}}
        finishReply("xhr-completion-load");
+      }else if(timeline){
+       const type=String(xhr.getResponseHeader("content-type")||"").toLowerCase();
+       const parser=C.createTimelineFrameParser(frame=>{
+        if(frame.flags&2)return;
+        const payload=frame.payload;
+        if(frame.flags&1)gunzip(payload).then(timelinePayload).catch(e=>log("XHR timeline gzip gagal",e.message));
+        else timelinePayload(payload);
+       },{maxFrameBytes:4*1024*1024});
+       if(xhr.responseType==="arraybuffer"&&xhr.response)parser.push(new Uint8Array(xhr.response));
+       else if(xhr.responseType==="blob"&&xhr.response)xhr.response.arrayBuffer().then(buf=>{parser.push(new Uint8Array(buf));parser.finish();}).catch(e=>log("XHR timeline blob gagal",e.message));
+       else{
+        let body="";try{body=xhr.responseText||"";}catch{}
+        if(type.includes("text/event-stream")){
+         for(const line of body.split(/\r?\n/)){if(line.startsWith("data:")){const bytes=decode64(line.slice(5).trim());if(bytes)parser.push(bytes);}}
+        }else if(body){parser.push(new TextEncoder().encode(body));}
+       }
+       parser.finish();
       }
      }catch(error){log("XHR bridge gagal",error.message);}
     },{once:true});
