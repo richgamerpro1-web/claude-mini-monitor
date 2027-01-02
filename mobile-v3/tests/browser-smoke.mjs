@@ -179,10 +179,12 @@ try {
   await page.waitForTimeout(1200);
   const estimateBefore = await page.evaluate(() => {
     const panel = document.querySelector("#cmu-mobile-v3-panel");
-    const card = [...panel.querySelectorAll(".m3-card")].find(x => x.querySelector(".m3-label")?.textContent === "Teks terlihat · 5 jam");
-    return Number(card?.querySelector(".m3-number")?.textContent.replace(/[^0-9]/g, "") || 0);
+    const card = [...panel.querySelectorAll(".m3-card")].find(x => x.querySelector(".m3-label")?.textContent === "Estimasi teks · 5 jam");
+    return Number(card?.querySelector(".m3-sub")?.textContent.match(/≈ ([0-9.]+)/)?.[1]?.replace(/\./g,"") || 0);
   });
   assert.ok(estimateBefore > 0, "5-hour text estimate should count answer growth after the official baseline");
+  const estimateBarBefore = await page.locator("#cmu-mobile-v3-panel .m3-card").filter({hasText:"Estimasi teks · 5 jam"}).locator(".m3-fill").getAttribute("style");
+  assert.ok(estimateBarBefore && !estimateBarBefore.includes("width:0%"), "estimated text bar should become visible after message growth");
 
   // A later official percentage update in the same reset window must not erase estimates.
   await page.evaluate(async () => {
