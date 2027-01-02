@@ -7,7 +7,7 @@ if(!C){alert("Monitor V3: core.js belum dimuat.");return;}
 if(location.hostname!=="claude.ai"){alert("Buka claude.ai terlebih dahulu.");return;}
 const ID="cmu-mobile-v3-panel", FAB="cmu-mobile-v3-fab", STYLE="cmu-mobile-v3-style";
 const PREFIX="cmu_mobile_v3_org_", SETTINGS_KEY="cmu_mobile_v3_settings";
-const nativeFetch=window.fetch.bind(window), ORIGIN=location.origin, VERSION="3.2.2-mobile";
+const nativeFetch=window.fetch.bind(window), ORIGIN=location.origin, VERSION="3.3.0-mobile";
 const POLL=60000, DAY=C.DAY_MS, MAXLOG=60, MAXHISTORY=180;
 if(window.__CMU_MOBILE_V3_APP&&document.getElementById(ID)){window.__CMU_MOBILE_V3_APP.open();return;}
 document.getElementById(ID)?.remove();document.getElementById(FAB)?.remove();document.getElementById(STYLE)?.remove();
@@ -138,10 +138,12 @@ function card(title,name,data){
  const n=Math.max(0,Math.min(100,data.percent));
  return '<section class="m3-card m3-mini-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+percent(n)+'</div><div class="m3-track"><div class="m3-fill '+barClass(n)+'" style="width:'+n+'%"></div></div></section>';
 }
+const ESTIMATE_DISPLAY_CAP=10000;
 function estimateCard(title,stats){
  const raw=stats&&Number.isFinite(stats.estimatedTokens)?stats.estimatedTokens:0;
  const messages=stats&&Number.isFinite(stats.messages)?stats.messages:0;
- return '<section class="m3-card m3-mini-card"><div class="m3-label">'+title+'</div><div class="m3-number">≈ '+raw.toLocaleString("id-ID")+'</div><div class="m3-sub">token teks · '+messages.toLocaleString("id-ID")+' pesan</div></section>';
+ const pct=raw?Math.min(100,Math.round(raw/ESTIMATE_DISPLAY_CAP*100)):0;
+ return '<section class="m3-card m3-mini-card"><div class="m3-label">'+title+'</div><div class="m3-number">'+(raw?'≈ '+pct+'%':'—%')+'</div><div class="m3-track"><div class="m3-fill warn" style="width:'+pct+'%"></div></div><div class="m3-sub">≈ '+raw.toLocaleString("id-ID")+' token · '+messages.toLocaleString("id-ID")+' pesan · skala estimasi 10.000 token, bukan kuota resmi</div></section>';
 }
 function renderSummary(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
@@ -149,7 +151,7 @@ function renderSummary(){
  ensureEstimateAnchors();
  const now=Date.now(),a5=state.estimateAnchors.fiveHour,a7=state.estimateAnchors.weekly;
  const e5=C.estimateWindow(state.estimates,C.FIVE_HOURS_MS,now,a5),e7=C.estimateWindow(state.estimates,7*DAY,now,a7);
- target.innerHTML='<div class="m3-grid m3-mini-grid">'+card("Kuota resmi · 5 jam","fiveHour",snapshot&&snapshot.fiveHour)+card("Kuota resmi · 7 hari","weekly",snapshot&&snapshot.weekly)+estimateCard("Teks terlihat · 5 jam",e5)+estimateCard("Teks terlihat · 7 hari",e7)+'</div>';
+ target.innerHTML='<div class="m3-grid m3-mini-grid">'+card("Kuota resmi · 5 jam","fiveHour",snapshot&&snapshot.fiveHour)+card("Kuota resmi · 7 hari","weekly",snapshot&&snapshot.weekly)+estimateCard("Estimasi teks · 5 jam",e5)+estimateCard("Estimasi teks · 7 hari",e7)+'</div>';
 }
 function renderHistory(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
@@ -340,6 +342,37 @@ function infoFor(input,init){
 }
 function installBridge(){
  if(window.__CMU_MOBILE_V3_HOOKED)return;window.__CMU_MOBILE_V3_HOOKED=true;
+ // Claude may route completion through XMLHttpRequest on some clients/builds.
+ const XHR=window.XMLHttpRequest;
+ if(XHR&&XHR.prototype&&!XHR.prototype.__cmuMobileV3Hooked){
+  const originalOpen=XHR.prototype.open,originalSend=XHR.prototype.send;
+  XHR.prototype.open=function(method,url){try{this.__cmuV3Info=infoFor(String(url),{method:String(method||"GET")});}catch{}return originalOpen.apply(this,arguments);};
+  XHR.prototype.send=function(){
+   const xhr=this,info=xhr.__cmuV3Info;
+   if(info){
+    const org=info.path.match(/^\\/api\\/organizations\\/([A-Za-z0-9_-]{1,64})\\//);if(org)loadOrg(org[1]);
+    const completion=info.method==="POST"&&/\\/api\\/organizations\\/[^/]+\\/chat_conversations\\/[^/]+\\/(?:retry_)?completion$/.test(info.path);
+    if(completion)evidence("T0","XHR completion terdeteksi");
+    xhr.addEventListener("load",()=>{
+     try{
+      const body=typeof xhr.responseText==="string"?xhr.responseText:"";
+      if(completion&&body){
+       let found=false;
+       for(const line of body.split(/\\r?\\n/)){
+        if(!line.startsWith("data:"))continue;
+        const raw=line.slice(5).trim();if(!raw||raw==="[DONE]")continue;
+        try{const data=JSON.parse(raw);if(data&&data.message_limit){onMessageLimit(data.message_limit,"message_limit-xhr");found=true;}}catch{}
+       }
+       if(!found&&xhr.status>=400){try{const data=JSON.parse(body),inner=data&&data.error&&data.error.message,parsed=typeof inner==="string"?JSON.parse(inner):inner;if(parsed&&parsed.windows)onMessageLimit(parsed,"limit-refusal-xhr");}catch{}}
+       finishReply("xhr-completion-load");
+      }
+     }catch(error){log("XHR bridge gagal",error.message);}
+    },{once:true});
+   }
+   return originalSend.apply(this,arguments);
+  };
+  XHR.prototype.__cmuMobileV3Hooked=true;
+ }
  window.fetch=function(input,init){
   const info=infoFor(input,init);let route=null;
   if(info){
@@ -376,11 +409,20 @@ function autoPrompt(){
  if(send){send.click();toast("Auto Prompt dikirim satu kali.");}else toast("Prompt dimasukkan, tetapi tombol Kirim tidak ditemukan; tidak diklik.");
 }
 function roots(){
- const selectors=['[data-testid="user-message"]','[data-testid="assistant-message"]','[data-testid="human-message"]','[data-testid="ai-message"]','[data-testid="message-human"]','[data-testid="message-assistant"]','.font-claude-response','.\\!font-user-message','.font-user-message','[data-cds="UserMessage"]'];
+ const selectors=['[data-testid="user-message"]','[data-testid="assistant-message"]','[data-testid="human-message"]','[data-testid="ai-message"]','[data-testid="message-human"]','[data-testid="message-assistant"]','[data-message-author-role="user"]','[data-message-author-role="assistant"]','[data-testid*="user-message" i]','[data-testid*="assistant-message" i]','.font-claude-response','.\\!font-user-message','.font-user-message','[data-cds="UserMessage"]'];
  const set=new Set();for(const s of selectors){try{document.querySelectorAll(s).forEach(n=>{if(!panel.contains(n))set.add(n);});}catch{}}
  const list=Array.from(set).slice(-250);return list.filter(n=>!list.some(other=>other!==n&&other.contains(n)));
 }
-function role(node){return node.matches('[data-testid="assistant-message"],[data-testid="ai-message"],[data-testid="message-assistant"],.font-claude-response')||!!node.closest('.font-claude-response,.font-claude-message,[data-testid="assistant-message"],[data-testid="message-assistant"]')?"assistant":"user";}
+function role(node){
+ const explicit=node.getAttribute("data-message-author-role");
+ if(explicit==="assistant"||explicit==="user")return explicit;
+ const testid=String(node.getAttribute("data-testid")||"").toLowerCase();
+ if(/assistant|^ai-message|message-assistant/.test(testid)||node.matches(".font-claude-response,.font-claude-message"))return "assistant";
+ if(/user|human|message-human/.test(testid)||node.matches(".font-user-message,.\\!font-user-message,[data-cds='UserMessage']"))return "user";
+ const parent=node.closest('[data-message-author-role],[data-testid*="assistant-message" i],[data-testid*="user-message" i],.font-claude-response,.font-claude-message');
+ if(parent){const p=parent.getAttribute("data-message-author-role")||parent.getAttribute("data-testid")||"";return /assistant|ai/i.test(p)||parent.matches(".font-claude-response,.font-claude-message")?"assistant":"user";}
+ return "user";
+}
 function textOf(node){const n=node.querySelector('.standard-markdown,.progressive-markdown,.markdown,.prose')||node;return String(n.innerText||n.textContent||"").replace(/\s+/g," ").trim();}
 function messageKey(node,r,i,text){
  const id=node.getAttribute("data-message-id")||node.getAttribute("data-id")||node.id;if(id)return conversationId+"|"+r+"|id:"+id;
