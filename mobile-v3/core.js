@@ -290,15 +290,26 @@
     return Math.ceil(count / divisor);
   }
 
-  function estimateWindow(events, spanMs, now, afterMs) {
+  function estimateWindow(events, spanMs, now, anchor) {
     const t = Number.isFinite(now) ? now : Date.now();
     const cutoff = t - spanMs;
-    const boundary = Number.isFinite(afterMs) ? Math.max(cutoff, afterMs) : cutoff;
+    const anchorAt = anchor && Number.isFinite(anchor.at) ? anchor.at : cutoff;
+    const eventChars = anchor && anchor.eventChars && typeof anchor.eventChars === "object"
+      ? anchor.eventChars : Object.create(null);
     let chars = 0, user = 0, assistant = 0;
     for (const item of events || []) {
-      if (!item || !Number.isFinite(item.at) || item.at < boundary || item.at > t) continue;
-      const n = Math.max(0, Number(item.chars) || 0);
-      chars += n;
+      if (!item || !Number.isFinite(item.at) || item.at > t) continue;
+      const updatedAt = Number.isFinite(item.updatedAt) ? item.updatedAt : item.at;
+      let delta = 0;
+      if (item.at >= Math.max(cutoff, anchorAt)) {
+        delta = Math.max(0, Number(item.chars) || 0);
+      } else if (updatedAt >= Math.max(cutoff, anchorAt)) {
+        // A message was already visible at the official baseline, but its streamed
+        // answer kept growing afterwards. Count only characters added after baseline.
+        delta = Math.max(0, (Number(item.chars) || 0) - (Number(eventChars[item.key]) || 0));
+      }
+      if (!delta) continue;
+      chars += delta;
       if (item.role === "user") user++;
       else if (item.role === "assistant") assistant++;
     }
