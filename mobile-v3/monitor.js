@@ -32,21 +32,23 @@ const baseline=new Set();
 const style=document.createElement("style");
 style.id=STYLE;
 style.textContent=
-"#"+ID+"{position:fixed;z-index:2147483645;right:10px;bottom:88px;width:min(380px,94vw);max-width:94vw;max-height:82vh;min-height:150px;overflow:auto;resize:both;background:#111827;color:#f5f7fb;border:1px solid #475569;border-radius:15px;box-shadow:0 10px 34px #0008;font:13px/1.42 system-ui,-apple-system,Roboto,Arial,sans-serif;box-sizing:border-box;overscroll-behavior:contain}"+
+"#"+ID+"{position:fixed;z-index:2147483645;right:8px;bottom:76px;width:min(420px,calc(100vw - 16px));max-width:calc(100vw - 16px);height:auto;max-height:76vh;min-height:0;overflow:hidden;resize:both;background:#101827;color:#f5f7fb;border:1px solid #52647d;border-radius:16px;box-shadow:0 12px 36px #0009;font:13px/1.45 system-ui,-apple-system,Roboto,Arial,sans-serif;box-sizing:border-box;overscroll-behavior:contain;display:flex;flex-direction:column}"+
 "#"+ID+" *{box-sizing:border-box}"+
 "#"+ID+" button,#"+ID+" input,#"+ID+" textarea{font:inherit}"+
 "#"+ID+" button{border:1px solid #475569;background:#263449;color:#f8fafc;border-radius:8px;padding:7px 9px;min-height:34px;cursor:pointer;touch-action:manipulation}"+
-"#"+ID+" .m3-head{position:sticky;top:0;z-index:3;background:#1d293b;padding:9px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px;touch-action:none;user-select:none}"+
-"#"+ID+" .m3-title{font-weight:750;font-size:13px}"+
-"#"+ID+" .m3-controls{display:flex;gap:3px;flex-wrap:nowrap}"+
-"#"+ID+" .m3-controls button{min-width:28px;padding:4px 5px;min-height:30px}"+
-"#"+ID+" .m3-body{padding:10px;display:grid;gap:9px}"+
+"#"+ID+" .m3-head{position:relative;flex:0 0 auto;z-index:3;background:#1d293b;padding:10px 11px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;touch-action:none;user-select:none}"+
+"#"+ID+" .m3-title{font-weight:800;font-size:13px;flex:1 1 100%;letter-spacing:.1px}"+
+"#"+ID+" .m3-controls{display:flex;gap:5px;flex:1 1 100%;justify-content:flex-end;flex-wrap:wrap}"+
+"#"+ID+" .m3-controls button{min-width:34px;min-height:32px;padding:4px 8px;font-size:14px}"+
+"#"+ID+" .m3-body{padding:10px;display:grid;gap:10px;overflow:auto;min-height:0;overscroll-behavior:contain;flex:1 1 auto}"+
 "#"+ID+" .m3-tabs{display:flex;gap:5px;overflow-x:auto;padding-bottom:2px}"+
 "#"+ID+" .m3-tabs button{white-space:nowrap;min-height:32px;padding:5px 9px;font-size:12px}"+
 "#"+ID+" .m3-tabs button[aria-selected=true]{background:#3c5678;border-color:#9abbe6}"+
-"#"+ID+" .m3-status{font-size:11px;color:#c5d2e4;overflow-wrap:anywhere}"+
-"#"+ID+" .m3-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}"+
-"#"+ID+" .m3-card{min-width:0;background:#1c2737;border:1px solid #344257;border-radius:11px;padding:10px}"+
+"#"+ID+" .m3-status{display:flex;align-items:flex-start;gap:7px;flex-wrap:wrap;font-size:11px;color:#d5e2f3;overflow-wrap:anywhere;background:#142b27;border:1px solid #285c4b;border-radius:9px;padding:8px 9px}"+
+"#"+ID+" .m3-live{font-size:10px;font-weight:850;letter-spacing:.45px;color:#8ce0b6;white-space:nowrap}"+
+"#"+ID+" .m3-status-detail{min-width:0;flex:1 1 150px;color:#d5e2f3}"+
+"#"+ID+" .m3-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}"+
+"#"+ID+" .m3-card{min-width:0;background:#1b293b;border:1px solid #394b63;border-radius:12px;padding:11px}"+
 "#"+ID+" .m3-label{font-size:11px;color:#bac7da}"+
 "#"+ID+" .m3-number{font-size:25px;font-weight:800;line-height:1.2;margin:4px 0;letter-spacing:-.5px;font-variant-numeric:tabular-nums}"+
 "#"+ID+" .m3-sub{font-size:10px;color:#aebbd0;overflow-wrap:anywhere;margin-top:4px}"+
@@ -66,6 +68,7 @@ style.textContent=
 "#"+ID+"[data-minimized=true] .m3-body{display:none}"+
 "#"+ID+"[data-compact=true] .m3-tabs,#"+ID+"[data-compact=true] .m3-estimates,#"+ID+"[data-compact=true] .m3-details{display:none}"+
 "#"+ID+"[data-maximized=true]{left:3vw!important;top:4vh!important;right:auto!important;bottom:auto!important;width:94vw!important;height:90vh!important;max-height:90vh!important;resize:none}"+
+"@media(max-width:420px){#"+ID+" .m3-grid{grid-template-columns:minmax(0,1fr)}#"+ID+" .m3-number{font-size:27px}#"+ID+" .m3-head{padding:9px 10px}#"+ID+" .m3-body{padding:9px;gap:8px}#"+ID+" .m3-controls{justify-content:space-between}#"+ID+" .m3-controls button{flex:1 1 0;min-width:0}}"+
 "#"+FAB+"{position:fixed;z-index:2147483646;right:12px;bottom:88px;background:#203047;color:#fff;border:1px solid #8aa7cc;border-radius:999px;padding:10px 13px;font:12px system-ui;box-shadow:0 5px 18px #0008}";
 document.head.appendChild(style);
 const panel=document.createElement("section");
@@ -75,7 +78,7 @@ panel.dataset.compact=String(compact);
 panel.innerHTML=
 '<div class="m3-head"><div class="m3-title">Claude Mini Monitor · Mobile V3</div>'+
 '<div class="m3-controls"><button data-action="smaller" title="Perkecil">−</button><button data-action="larger" title="Perbesar">+</button><button data-action="compact" title="Ringkas">↔</button><button data-action="maximize" title="Maksimalkan">□</button><button data-action="minimize" title="Minimalkan">⌄</button><button data-action="close" title="Sembunyikan">×</button></div></div>'+
-'<div class="m3-body"><div class="m3-status" data-slot="status">Memulai pembacaan kuota…</div>'+
+'<div class="m3-body"><div class="m3-status"><strong class="m3-live">● DASHBOARD AKTIF</strong><span class="m3-status-detail" data-slot="status">Menunggu stream Claude untuk data kuota resmi.</span></div>'+
 '<nav class="m3-tabs"><button data-view="summary" aria-selected="true">Utama</button><button data-view="chart" aria-selected="false">Grafik</button><button data-view="history" aria-selected="false">Riwayat</button><button data-view="settings" aria-selected="false">Pengaturan</button><button data-view="evidence" aria-selected="false">Bukti</button></nav>'+
 '<main data-slot="view"></main></div>';
 document.body.appendChild(panel);
@@ -90,7 +93,7 @@ function log(label,detail){state.log.unshift({at:Date.now(),label:String(label||
 function evidence(k,detail){if(!(k in state.evidence))return;state.evidence[k]={at:Date.now(),detail:String(detail||"")};log(k,detail);persist();}
 function persist(){if(!orgId)return;jsonWrite(keyForOrg(orgId),{snapshot:state.snapshot,history:state.history.slice(-MAXHISTORY),estimates:state.estimates.slice(-1200),fired:state.fired.slice(-100),evidence:state.evidence,log:state.log.slice(0,MAXLOG)});}
 function loadOrg(id){if(!C.safeOrgId(id)||id===orgId)return;orgId=id;const s=jsonRead(keyForOrg(id),null);state={snapshot:C.cleanExpired(s&&s.snapshot,Date.now()),history:Array.isArray(s&&s.history)?s.history.slice(-MAXHISTORY):[],estimates:Array.isArray(s&&s.estimates)?s.estimates.slice(-1200):[],fired:Array.isArray(s&&s.fired)?s.fired:[],evidence:s&&s.evidence||{T0:null,T1:null,T2:null,T3:null},log:Array.isArray(s&&s.log)?s.log.slice(0,MAXLOG):[],draftChars:0};log("Organisasi terdeteksi","snapshot lokal dimuat");render();}
-function status(s){const n=panel&&panel.querySelector('[data-slot="status"]');if(n)n.textContent=s;}
+function status(s){const n=panel&&panel.querySelector('[data-slot="status"]');if(n)n.textContent=String(s||"Menunggu stream Claude untuk data kuota resmi.");}
 function openPanel(){panel.style.display="";fab.hidden=true;hidden=false;render();}
 function closePanel(){panel.style.display="none";fab.hidden=false;hidden=true;}
 function toast(s){status(s);log("Info",s);}
@@ -201,7 +204,7 @@ async function refreshUsage(){
   if(!r.ok)throw new Error("HTTP "+r.status);
   const raw=await r.json(),normalized=C.normalizeUsageRest(raw,Date.now());
   if(normalized){applySnapshot(normalized);}
-  else{restStatus="Endpoint usage tidak mengirim window; menunggu message_limit setelah balasan.";
+  else{restStatus="Menunggu stream Claude untuk data kuota resmi.";
    log("REST kosong","null/kosong bukan 0%");if(!state.snapshot)status(restStatus);else render();}
  }catch(e){restStatus="Gagal membaca usage: "+e.message;log("REST gagal",e.message);status(restStatus);}
  finally{usageBusy=false;}
@@ -400,5 +403,5 @@ pollTimer=setInterval(()=>{if(!document.hidden)refreshUsage();},POLL);
 clockTimer=setInterval(tick,30000);
 fab.addEventListener("click",openPanel);
 window.__CMU_MOBILE_V3_APP={version:VERSION,panel:panel,open:openPanel,close:closePanel,destroy:function(){destroyed=true;clearInterval(routeTimer);clearInterval(pollTimer);clearInterval(clockTimer);clearTimeout(captureTimer);document.removeEventListener("input",inputHandler,true);panel.remove();fab.remove();style.remove();delete window.__CMU_MOBILE_V3_APP;}};
-status("Mobile V3 aktif · mencari data kuota resmi.");render();log("V3 aktif","tanpa MutationObserver global dan scan berkala seluruh halaman");
+status(state.snapshot?"Data kuota resmi terakhir tetap tersimpan.":"Menunggu stream Claude untuk data kuota resmi.");render();log("V3 aktif","tanpa MutationObserver global dan scan berkala seluruh halaman");
 })();
