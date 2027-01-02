@@ -16,5 +16,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Syntax check V2 runtime files
+        run: |
+          node --check src/v2/loader.js
+          node --check src/v2/dashboard.js
+          node --check src/v2/bridge.js
       - name: Run V2 unit tests
         run: npm test
