@@ -7,7 +7,7 @@ if(!C){alert("Monitor V3: core.js belum dimuat.");return;}
 if(location.hostname!=="claude.ai"){alert("Buka claude.ai terlebih dahulu.");return;}
 const ID="cmu-mobile-v3-panel", FAB="cmu-mobile-v3-fab", STYLE="cmu-mobile-v3-style";
 const PREFIX="cmu_mobile_v3_org_", SETTINGS_KEY="cmu_mobile_v3_settings";
-const nativeFetch=window.fetch.bind(window), ORIGIN=location.origin, VERSION="3.0.0-mobile";
+const nativeFetch=window.fetch.bind(window), ORIGIN=location.origin, VERSION="3.1.0-mobile";
 const POLL=60000, DAY=C.DAY_MS, MAXLOG=60, MAXHISTORY=180, ESTIMATE_DISPLAY_SCALE=10000;
 if(window.__CMU_MOBILE_V3_APP&&document.getElementById(ID)){window.__CMU_MOBILE_V3_APP.open();return;}
 document.getElementById(ID)?.remove();document.getElementById(FAB)?.remove();document.getElementById(STYLE)?.remove();
