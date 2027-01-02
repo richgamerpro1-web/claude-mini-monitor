@@ -49,8 +49,26 @@
       };
       const session = cleanWindow(snapshot.session);
       const weekly = cleanWindow(snapshot.weekly);
-      if (!session && !weekly) return false;
-      const item = { type: "official", source: snapshot.source, at, session, weekly };
+      const models = {};
+      if (snapshot.models && typeof snapshot.models === "object") {
+        for (const [name, value] of Object.entries(snapshot.models)) {
+          const clean = cleanWindow(value);
+          if (typeof name === "string" && name.length <= 60 && clean) models[name] = clean;
+        }
+      }
+      let extra = null;
+      if (snapshot.extra && Number.isFinite(Number(snapshot.extra.usedCredits)) &&
+          Number.isFinite(Number(snapshot.extra.monthlyLimit)) && Number(snapshot.extra.monthlyLimit) > 0) {
+        extra = {
+          usedCredits: Math.max(0, Number(snapshot.extra.usedCredits)),
+          monthlyLimit: Number(snapshot.extra.monthlyLimit),
+          currency: typeof snapshot.extra.currency === "string" ? snapshot.extra.currency : "USD",
+          percent: Math.max(0, Math.min(100, Number(snapshot.extra.percent) || 0)),
+          isEnabled: snapshot.extra.isEnabled === true
+        };
+      }
+      if (!session && !weekly && !Object.keys(models).length && !extra) return false;
+      const item = { type: "official", source: snapshot.source, at, session, weekly, models, extra };
       const signature = JSON.stringify(item);
       if (items.some(old => JSON.stringify(old) === signature)) return false;
       items.push(item);

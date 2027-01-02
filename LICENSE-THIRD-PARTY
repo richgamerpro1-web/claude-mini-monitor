@@ -1,6 +1,6 @@
 Third-party source notice
 
-The file src/stream-reader.js is adapted from:
+The files src/stream-reader.js and src/v2/stream-parser.js use/adapt quota-stream parsing approaches from:
 https://github.com/claude-monitor/claude-monitor-browser-extension/blob/main/extension/page/stream.js
 
 MIT License

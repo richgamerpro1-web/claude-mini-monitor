@@ -1,5 +1,16 @@
 # Claude Mini Monitor
 
+## V2 terbaru — bookmarklet GitHub ringkas
+
+Gunakan [bookmarklet-v2-short.txt](bookmarklet-v2-short.txt) atau [bookmarklet-v2.txt](bookmarklet-v2.txt). Kedua file berisi launcher pendek; kode utama tetap berada di folder `src/v2/` dan dimuat berurutan dari GitHub CDN.
+
+Fitur V2: mini dock 5 jam / 7 hari / estimasi teks, panel Kuota-Riwayat-Pengaturan-Bukti, ekspor JSON/CSV, ambang notifikasi, refresh API resmi, batas mingguan per model dan kredit tambahan bila field tersebut disediakan API, serta proyeksi laju yang diberi label perkiraan. Panel hanya menyimpan metadata/angka dan waktu, bukan isi prompt atau balasan.
+
+**Batas sumber data:** angka kuota resmi Free hanya dapat muncul ketika Claude mengirim metadata `message_limit` atau frame StreamTimeline. Jika endpoint `/usage` kosong dan Claude tidak mengirim event kuota pada respons yang tertangkap, panel tetap menampilkan `—`. Bookmarklet dipasang setelah halaman dimuat, jadi tidak dapat memasang hook sebelum request persisten yang sudah berjalan. Refresh tab Claude sebelum memakai versi V2 baru, lalu kirim pesan baru sebagai tes. Lulus CI tidak sama dengan bukti sudah berjalan di akun Free atau Chrome Android fisik.
+
+**Fitur yang belum aktif:** Auto Stop untuk membatalkan generation Claude yang sudah berjalan belum tersedia. Monitor tidak menyatakan bisa menghentikan proses generation milik Claude.
+
+
 Bookmarklet untuk menampilkan pemakaian Claude di halaman claude.ai tanpa memasang aplikasi atau browser lain.
 
 ## Program baru: Mobile V3 untuk Chrome Android

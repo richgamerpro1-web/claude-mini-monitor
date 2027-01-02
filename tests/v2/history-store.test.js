@@ -86,3 +86,18 @@ test("storage failures do not throw into the dashboard", () => {
   const h = createHistoryStore(storage);
   assert.equal(h.recordEstimate({ source: "visible-dom-estimate", isOfficial: false, chars: 4, estimatedTokens: 1 }), false);
 });
+
+
+test("official history preserves model-scoped quota and extra credit metadata", () => {
+  const h = createHistoryStore(memoryStorage());
+  h.recordOfficial({
+    source: "usage-api", receivedAt: 1234, isOfficial: true,
+    session: null, weekly: null,
+    models: { Fable: { percent: 33, resetAt: 9000 } },
+    extra: { usedCredits: 5, monthlyLimit: 10, currency: "USD", percent: 50, isEnabled: true }
+  });
+  const item = h.snapshot()[0];
+  assert.equal(item.models.Fable.percent, 33);
+  assert.equal(item.extra.usedCredits, 5);
+  assert.equal(item.extra.percent, 50);
+});

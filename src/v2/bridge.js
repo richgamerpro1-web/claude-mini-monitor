@@ -8,7 +8,7 @@
   if (window.__cmuV2Bridge) return;
   const api = window.ClaudeMiniV2;
   if (!api?.usage || !api?.stream) return;
-  window.__cmuV2Bridge = { installedAt: Date.now(), mode: "bookmarklet-late" };
+  window.__cmuV2Bridge = { version: 4, installedAt: Date.now(), mode: "bookmarklet-late" };
 
   const SOURCE = "claude-mini-monitor-v2";
   const ORIGIN = location.origin;
@@ -52,47 +52,14 @@
     receiveLimit({ windows: decoded.windows }, "streamtimeline");
   }
 
-  async function gunzip(bytes) {
-    if (typeof DecompressionStream !== "function" || typeof Blob === "undefined") {
-      emit("diagnostic", { code: "gzip-unsupported", message: "Browser tidak mendukung decompression stream." });
-      return null;
-    }
-    try {
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-      return new Uint8Array(await new Response(stream).arrayBuffer());
-    } catch {
-      emit("diagnostic", { code: "gzip-decode-failed" });
-      return null;
-    }
-  }
-
-  function decodeBase64(value) {
-    try {
-      const normalized = String(value).replace(/-/g, "+").replace(/_/g, "/");
-      const binary = atob(normalized);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      return bytes;
-    } catch { return null; }
-  }
-
-  async function processConnectFrame(frame) {
-    if (frame.kind === "transport-end") {
-      // The enclosing reader emits one transport-end event after draining.
-      // A Connect trailer is not the end of a conversation reply.
-      return;
-    }
-    let payload = frame.payload;
-    if (frame.compressed) {
-      payload = await gunzip(payload);
-      if (!payload) return;
-    }
-    receiveTimelinePayload(payload);
-  }
-
   function createTimelineFrameHandler() {
-    return api.stream.createConnectFrameParser(frame => {
-      processConnectFrame(frame).catch(() => emit("diagnostic", { code: "frame-processing-failed" }));
+    return api.stream.createQuotaConnectFrameParser(frame => {
+      if (frame.kind === "transport-end") return;
+      if (frame.kind === "reply-frame") {
+        emit("stream-activity", { route: "timeline", frame: "compressed-reply-skipped", at: Date.now() });
+        return;
+      }
+      if (frame.payload) receiveTimelinePayload(frame.payload);
     }, { maxFrameBytes: 4 * 1024 * 1024 });
   }
 
@@ -125,17 +92,9 @@
   async function scanTimelineEvents(body) {
     if (!body) { emit("diagnostic", { code: "timeline-body-missing" }); return; }
     const reader = body.getReader();
-    const decoder = new TextDecoder();
     const parser = createTimelineFrameHandler();
-    let carry = "";
+    const lineParser = api.stream.createTimelineSseParser(bytes => parser.push(bytes));
     let bytes = 0;
-    const processLine = line => {
-      if (!line.startsWith("data:")) return;
-      let value = line.slice(5).trim();
-      if (!value || value === "[DONE]") return;
-      const payload = decodeBase64(value);
-      if (payload) parser.push(payload);
-    };
     try {
       for (;;) {
         const { done, value } = await reader.read();
@@ -147,13 +106,9 @@
           emit("diagnostic", { code: "timeline-sse-size-cap" });
           return;
         }
-        carry += decoder.decode(value, { stream: true });
-        const lines = carry.split(/\r\n|\n|\r/);
-        carry = lines.pop() || "";
-        for (const line of lines) processLine(line);
+        lineParser.push(value);
       }
-      carry += decoder.decode();
-      if (carry) processLine(carry);
+      lineParser.finish();
       const tail = parser.finish();
       if (tail.leftover) emit("diagnostic", { code: "timeline-incomplete-frame", leftover: tail.leftover });
       emit("transport-end", { route: "timeline-sse", at: Date.now() });
@@ -165,7 +120,7 @@
   async function scanCompletionSse(body) {
     if (!body) return;
     const reader = body.getReader();
-    const parser = api.stream.createSseParser(raw => receiveLimit(raw, "message_limit-sse"));
+    const parser = api.stream.createRawMessageLimitParser(raw => receiveLimit(raw, "message_limit-sse"), { maxLineBytes: 64 * 1024 });
     let bytes = 0;
     try {
       for (;;) {
@@ -246,26 +201,12 @@
   };
 
   function createTimelineXhrSseParser() {
-    let carry = "";
     const frames = createTimelineFrameHandler();
-    function processLine(line) {
-      if (!line.startsWith("data:")) return;
-      const encoded = line.slice(5).trim();
-      if (!encoded || encoded === "[DONE]") return;
-      const bytes = decodeBase64(encoded);
-      if (bytes) frames.push(bytes);
-      else emit("diagnostic", { code: "timeline-xhr-bad-base64" });
-    }
+    const lineParser = api.stream.createTimelineSseParser(bytes => frames.push(bytes));
     return {
-      push(text) {
-        carry += text;
-        const lines = carry.split(/\r\n|\n|\r/);
-        carry = lines.pop() || "";
-        for (const line of lines) processLine(line);
-      },
+      push(text) { lineParser.push(text); },
       finish() {
-        if (carry) processLine(carry);
-        carry = "";
+        lineParser.finish();
         const tail = frames.finish();
         if (tail.leftover) emit("diagnostic", { code: "timeline-xhr-incomplete-frame", leftover: tail.leftover });
         emit("transport-end", { route: "timeline-xhr-sse", at: Date.now() });
@@ -305,7 +246,7 @@
       const state = meta.state = {
         textLength: 0,
         completionParser: kind.type === "completion"
-          ? api.stream.createSseParser(raw => receiveLimit(raw, "message_limit-sse-xhr")) : null,
+          ? api.stream.createRawMessageLimitParser(raw => receiveLimit(raw, "message_limit-sse-xhr"), { maxLineBytes: 64 * 1024 }) : null,
         timelineParser: kind.type === "timeline" ? createTimelineXhrSseParser() : null,
         handled: false
       };
@@ -400,9 +341,9 @@
     xhrHook
   });
 
-  // The REST endpoint can be a source on paid plans. Free accounts commonly
-  // return null windows; that is reported as empty, never converted to 0%.
-  (async () => {
+  // REST source is read-only and optional. Free accounts may return empty buckets.
+  // Manual refresh never turns missing fields into zero or into an estimate.
+  async function refreshOfficialUsage() {
     try {
       const orgResponse = await previousFetch.call(window, "/api/organizations", {
         credentials: "include", cache: "no-store"
@@ -422,8 +363,12 @@
       const snapshot = api.usage.normalizeRest(payload);
       if (snapshot) reportOfficial(snapshot);
       else emit("usage-empty", { source: "usage-api" });
+      return Boolean(snapshot);
     } catch (error) {
       emit("diagnostic", { code: "usage-api-unavailable", detail: String(error?.message || error) });
+      return false;
     }
-  })();
+  }
+  window.__cmuV2Bridge.refreshUsage = refreshOfficialUsage;
+  refreshOfficialUsage();
 })();

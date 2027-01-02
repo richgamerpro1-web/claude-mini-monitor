@@ -128,3 +128,54 @@ test("StreamTimeline ignores arbitrary conversation-like fields without quota la
   const unrelated = concat(fieldBytes(1, "conversation-abc"), fieldVarint(3, 4));
   assert.equal(stream.decodeTimelinePayload(wrap(1, unrelated), 1, nowMs), null);
 });
+
+
+test("raw SSE parser decodes only a message_limit data line across byte chunks", () => {
+  const seen = [];
+  const parser = stream.createRawMessageLimitParser(value => seen.push(value));
+  const input = new TextEncoder().encode(
+    'data: {"type":"content_block_delta","delta":{"text":"private reply text"}}\n\n' +
+    'data: {"type":"message_limit","message_limit":{"windows":{"5h":{"utilization":0.23,"resets_at":1790000000}}}}\n'
+  );
+  parser.push(input.slice(0, 61));
+  parser.push(input.slice(61));
+  parser.finish();
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].windows["5h"].utilization, 0.23);
+});
+
+test("quota Connect parser skips compressed reply bytes and still reads following plain frame", () => {
+  const seen = [];
+  const parser = stream.createQuotaConnectFrameParser(frame => seen.push(frame));
+  const compressed = connectFrame(1, Uint8Array.from([123, 34, 112, 114, 105, 118, 97, 116, 101, 34, 58, 49, 125]));
+  const plain = connectFrame(0, Uint8Array.of(8, 1, 16, 2));
+  const all = concat(compressed, plain);
+  parser.push(all.slice(0, 9));
+  parser.push(all.slice(9, 17));
+  parser.push(all.slice(17));
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0].kind, "reply-frame");
+  assert.equal("payload" in seen[0], false);
+  assert.equal(seen[1].kind, "data");
+  assert.deepEqual(Array.from(seen[1].payload), [8, 1, 16, 2]);
+});
+
+test("Timeline base64 SSE parser drops compressed frames before decoding their body", () => {
+  const plain = connectFrame(0, Uint8Array.of(8, 1, 16, 2));
+  const compressed = connectFrame(1, Uint8Array.from([1, 2, 3, 4, 5, 6, 7]));
+  const seen = [];
+  const parser = stream.createTimelineSseParser(bytes => seen.push(bytes));
+  parser.push("data: " + Buffer.from(compressed).toString("base64") + "\n");
+  parser.push("data: " + Buffer.from(plain).toString("base64") + "\n");
+  parser.finish();
+  assert.equal(seen.length, 1);
+  assert.deepEqual(Array.from(seen[0]), Array.from(plain));
+});
+
+
+test("quota Connect parser reports only buffered bytes for an incomplete plain frame", () => {
+  const parser = stream.createQuotaConnectFrameParser(() => {});
+  parser.push(Uint8Array.of(0, 0, 0, 0, 10, 1, 2, 3));
+  const result = parser.finish();
+  assert.equal(result.leftover, 3);
+});

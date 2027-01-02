@@ -51,6 +51,52 @@
     return limits.find(item => item && item.kind === kind) || null;
   }
 
+
+  function normalizeModelName(value) {
+    const name = String(value || "").trim();
+    if (!name || name.length > 60) return null;
+    return name;
+  }
+
+  function normalizeExtraUsage(extra) {
+    if (!extra || typeof extra !== "object") return null;
+    const usedCents = finiteNumber(extra.used_credits);
+    const limitCents = finiteNumber(extra.monthly_limit);
+    if (usedCents === null || limitCents === null || usedCents < 0 || limitCents <= 0) return null;
+    const usedCredits = usedCents / 100;
+    const monthlyLimit = limitCents / 100;
+    return {
+      isEnabled: Boolean(extra.is_enabled),
+      usedCredits,
+      monthlyLimit,
+      currency: typeof extra.currency === "string" ? extra.currency : "USD",
+      percent: Math.min(100, Math.max(0, (usedCredits / monthlyLimit) * 100))
+    };
+  }
+
+  function normalizeModelLimits(payload) {
+    const models = {};
+    const put = (name, bucket) => {
+      const label = normalizeModelName(name);
+      const value = normalizeRestWindow(bucket);
+      if (label && value) models[label] = value;
+    };
+    const limits = Array.isArray(payload?.limits) ? payload.limits : [];
+    for (const item of limits) {
+      if (item?.kind !== "weekly_scoped") continue;
+      put(item.scope?.model?.display_name, {
+        utilization: item.percent,
+        resets_at: item.resets_at,
+        status: item.status
+      });
+    }
+    put("Opus", payload?.seven_day_opus);
+    put("Sonnet", payload?.seven_day_sonnet);
+    put("Claude Design", payload?.seven_day_omelette);
+    put("Fable", payload?.seven_day_fable);
+    return models;
+  }
+
   function normalizeRest(payload, receivedAt) {
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
 
@@ -61,13 +107,17 @@
       payload.seven_day ?? findLimit(payload.limits, "weekly_all")
     );
 
-    if (!session && !weekly) return null;
+    const models = normalizeModelLimits(payload);
+    const extra = normalizeExtraUsage(payload.extra_usage);
+    if (!session && !weekly && !Object.keys(models).length && !extra) return null;
     return {
       source: "usage-api",
       receivedAt: Number.isFinite(receivedAt) ? receivedAt : Date.now(),
       isOfficial: true,
       session,
-      weekly
+      weekly,
+      models,
+      extra
     };
   }
 
@@ -127,6 +177,8 @@
     normalizeReset,
     normalizeRestWindow,
     normalizeRest,
+    normalizeModelLimits,
+    normalizeExtraUsage,
     normalizeStreamWindow,
     normalizeMessageLimit
   });

@@ -107,3 +107,25 @@ test("SSE rejects invalid data rather than inventing a window", () => {
   assert.equal(usage.normalizeMessageLimit({ windows: { "5h": { utilization: -0.2 } } }), null);
   assert.equal(usage.normalizeMessageLimit(null), null);
 });
+
+
+test("REST exposes per-model scoped limits and normalized extra credits", () => {
+  const result = usage.normalizeRest({
+    limits: [
+      { kind: "weekly_all", percent: 55, resets_at: 1791000000 },
+      { kind: "weekly_scoped", percent: 21, resets_at: 1791000000, scope: { model: { display_name: "Fable" } } }
+    ],
+    extra_usage: { used_credits: 1250, monthly_limit: 5000, currency: "USD", is_enabled: true }
+  });
+  assert.equal(result.weekly.percent, 55);
+  assert.equal(result.models.Fable.percent, 21);
+  assert.equal(result.extra.usedCredits, 12.5);
+  assert.equal(result.extra.monthlyLimit, 50);
+  assert.equal(result.extra.percent, 25);
+});
+
+test("REST does not invent model or credit rows when fields are absent", () => {
+  const result = usage.normalizeRest({ five_hour: { utilization: 22, resets_at: 1790000000 } });
+  assert.deepEqual(result.models, {});
+  assert.equal(result.extra, null);
+});

@@ -194,3 +194,22 @@ test("bridge reads base64 StreamTimeline Connect quota through XHR event stream"
   assert.equal(quota.data.payload.session.percent, 65);
   assert.ok(h.messages.some(x => x.data.type === "transport-end"));
 });
+
+
+test("bridge skips compressed StreamTimeline frames instead of inflating reply content", async () => {
+  const compressed = connectFrame(1, timelineQuotaPayload());
+  const plain = connectFrame(0, timelineQuotaPayload());
+  const frames = concat(compressed, plain);
+  const h = setupBridge(async input => {
+    if (String(input).includes("StreamTimeline")) {
+      return new Response(frames, { headers: { "content-type": "application/connect+proto" } });
+    }
+    return new Response(JSON.stringify([]), { headers: { "content-type": "application/json" } });
+  });
+  await h.window.fetch("https://claude.ai/claudeai-rpc/ConversationService/StreamTimeline");
+  await wait(50);
+  const quota = h.messages.filter(x => x.data.type === "official-usage");
+  assert.equal(quota.length, 1);
+  assert.equal(quota[0].data.payload.session.percent, 65);
+  assert.ok(h.messages.some(x => x.data.payload?.frame === "compressed-reply-skipped"));
+});

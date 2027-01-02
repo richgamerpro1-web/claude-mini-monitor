@@ -13,6 +13,8 @@
   const SOURCE = "claude-mini-monitor-v2";
   const ORIGIN = location.origin;
   const DAY = 86400000;
+  const lifecycle = new AbortController();
+  const lifecycleSignal = lifecycle.signal;
   const $ = (selector, root = panel) => root.querySelector(selector);
   const safeRead = (key, fallback) => {
     try { const value = localStorage.getItem(key); return value ? JSON.parse(value) : fallback; }
@@ -36,7 +38,9 @@
     receivedAt: storedOfficialRecord.at,
     isOfficial: true,
     session: storedOfficialRecord.session,
-    weekly: storedOfficialRecord.weekly
+    weekly: storedOfficialRecord.weekly,
+    models: storedOfficialRecord.models || {},
+    extra: storedOfficialRecord.extra || null
   } : null;
   let thresholds = api.thresholds.normalizeThresholds(safeRead("cmu_v2_thresholds", null));
   let thresholdEngine = api.thresholds.createThresholdEngine({ thresholds });
@@ -52,7 +56,7 @@
   const trackedNodes = new Set();
   const evidence = { T0: null, T1: null, T2: null, T3: null };
   const log = [];
-  let currentView = "chart";
+  let currentView = ["chart", "history", "settings", "diagnostics"].includes(safeRead("cmu_v2_current_view", "chart")) ? safeRead("cmu_v2_current_view", "chart") : "chart";
   let miniDockMode = safeRead("cmu_v2_mini_dock_r3", true) !== false;
   let dashboardHidden = false;
   const ESTIMATE_DISPLAY_SCALE = 10000;
@@ -91,7 +95,10 @@
     #cmu-v2-panel .v2-sub{color:#aeb9cb;font-size:10px;word-break:break-word}
     #cmu-v2-panel .v2-tabs{display:flex;gap:5px;overflow:auto;padding-bottom:2px}
     #cmu-v2-panel .v2-tabs button[aria-selected=true]{background:#40516d;border-color:#8ba5d0}
-    #cmu-v2-panel .v2-view{display:grid;gap:8px}#cmu-v2-panel .v2-row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #343d4d;padding:6px 0}
+    #cmu-v2-panel .v2-view{display:grid;gap:8px}
+    #cmu-v2-panel .v2-nav{display:flex;gap:5px;overflow-x:auto;padding:0 0 2px;scrollbar-width:thin}
+    #cmu-v2-panel .v2-nav button{flex:0 0 auto;padding:5px 8px;min-height:30px;font-size:11px}
+    #cmu-v2-panel .v2-nav button[aria-selected=true]{background:#40516d;border-color:#8ba5d0}#cmu-v2-panel .v2-row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #343d4d;padding:6px 0}
     #cmu-v2-panel .v2-muted{color:#aeb9cb}#cmu-v2-panel .v2-empty{padding:14px;border:1px dashed #4b5669;border-radius:9px;color:#b6c2d6;text-align:center}
     #cmu-v2-panel .v2-bar{height:7px;background:#3a4353;border-radius:9px;overflow:hidden;margin-top:6px}#cmu-v2-panel .v2-fill{height:100%;width:0;background:#79b9a0}
     #cmu-v2-panel .v2-setting{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0}
@@ -125,12 +132,18 @@
     </div>
     <div class="v2-body">
       <div class="v2-status" data-slot="status">Menunggu metadata kuota resmi…</div>
+      <nav class="v2-nav" data-slot="nav" aria-label="Menu monitor">
+        <button data-action="view" data-view="chart" aria-selected="true">Kuota</button>
+        <button data-action="view" data-view="history" aria-selected="false">Riwayat</button>
+        <button data-action="view" data-view="settings" aria-selected="false">Pengaturan</button>
+        <button data-action="view" data-view="diagnostics" aria-selected="false">Bukti</button>
+      </nav>
       <main data-slot="view"></main>
       <div class="v2-toast" data-slot="toast"></div>
     </div>`;
   document.body.appendChild(panel);
   panel.dataset.minimized = "false";
-  panel.dataset.compact = "false";
+  panel.dataset.compact = String(compact);
 
   const miniDock = document.createElement("button");
   miniDock.id = "cmu-v2-mini-dock";
@@ -196,7 +209,7 @@
     updateMiniDock();
     syncMiniDockPosition();
   }
-  miniDock.addEventListener("click", openFullPanel);
+  miniDock.addEventListener("click", openFullPanel, { signal: lifecycleSignal });
   if (miniDockMode) {
     panel.style.display = "none";
     miniDock.hidden = false;
@@ -205,11 +218,11 @@
   }
   updateMiniDock();
   syncMiniDockPosition();
-  window.addEventListener("resize", syncMiniDockPosition, { passive: true });
-  window.addEventListener("scroll", syncMiniDockPosition, { passive: true, capture: true });
-  window.visualViewport?.addEventListener("resize", syncMiniDockPosition, { passive: true });
-  window.visualViewport?.addEventListener("scroll", syncMiniDockPosition, { passive: true });
-  setInterval(syncMiniDockPosition, 1200);
+  window.addEventListener("resize", syncMiniDockPosition, { passive: true, signal: lifecycleSignal });
+  window.addEventListener("scroll", syncMiniDockPosition, { passive: true, capture: true, signal: lifecycleSignal });
+  window.visualViewport?.addEventListener("resize", syncMiniDockPosition, { passive: true, signal: lifecycleSignal });
+  window.visualViewport?.addEventListener("scroll", syncMiniDockPosition, { passive: true, signal: lifecycleSignal });
+  const miniDockPositionTimer = setInterval(syncMiniDockPosition, 1200);
 
   function savePanelState() {
     const rect = panel.getBoundingClientRect();
@@ -230,9 +243,10 @@
     if (Number.isFinite(savedPanelState.width)) panel.style.width = Math.max(260, Math.min(innerWidth - 12, savedPanelState.width)) + "px";
     if (Number.isFinite(savedPanelState.height)) panel.style.height = Math.max(180, Math.min(innerHeight * 0.84, savedPanelState.height)) + "px";
   }
+  let panelResizeObserver = null;
   if (typeof ResizeObserver === "function") {
-    const resizeObserver = new ResizeObserver(() => { if (!maximized) savePanelState(); });
-    resizeObserver.observe(panel);
+    panelResizeObserver = new ResizeObserver(() => { if (!maximized) savePanelState(); });
+    panelResizeObserver.observe(panel);
   }
 
   function addLog(label, detail) {
@@ -284,6 +298,30 @@
     return values.slice(-18).map(x => `
       <div class="v2-row"><span class="v2-muted">${x.label}</span><div style="width:65%;text-align:right"><strong>${x.value.toLocaleString("id-ID")}${x.unit}</strong><div class="v2-bar"><div class="v2-fill" style="width:${Math.max(1,Math.min(100,x.value/max*100))}%"></div></div></div></div>`).join("");
   }
+  function paceForecast(metric) {
+    const current = official?.[metric];
+    if (!current || !Number.isFinite(Number(current.resetAt))) return "Belum ada sampel resmi untuk proyeksi.";
+    const samples = history.snapshot().filter(item =>
+      item?.type === "official" && item[metric] &&
+      Number(item[metric].resetAt) === Number(current.resetAt) &&
+      Number.isFinite(Number(item[metric].percent))
+    ).sort((a, b) => a.at - b.at);
+    if (samples.length < 2) return "Belum cukup sampel resmi (minimal 2 pembacaan pada siklus reset yang sama).";
+    const first = samples[0], last = samples[samples.length - 1];
+    const hours = (last.at - first.at) / 3600000;
+    const delta = Number(last[metric].percent) - Number(first[metric].percent);
+    if (hours < 1 / 6 || delta <= 0) return "Belum cukup perubahan data untuk menghitung laju.";
+    const rate = delta / hours;
+    const remainingHours = Math.max(0, (100 - Number(current.percent)) / rate);
+    const resetHours = Math.max(0, (Number(current.resetAt) - Date.now()) / 3600000);
+    const estimateText = Number.isFinite(remainingHours)
+      ? "Perkiraan mencapai 100% dalam " + remainingHours.toFixed(1) + " jam"
+      : "Laju penggunaan belum dapat diproyeksikan.";
+    return estimateText + (remainingHours < resetHours
+      ? " pada laju yang sama, sebelum reset."
+      : " pada laju yang sama, setelah waktu reset.") + " Ini proyeksi lokal, bukan prediksi resmi Claude.";
+  }
+
   function renderChart() {
     const view = $('[data-slot="view"]');
     const session = official?.session || null;
@@ -293,38 +331,54 @@
     const meter = (title, value, fillPercent, detail, estimateMode) => {
       const valid = Number.isFinite(fillPercent);
       const safePercent = valid ? Math.max(0, Math.min(100, Math.round(fillPercent))) : 0;
-      return '<section class="v2-card">' +
-        '<div class="v2-label">' + title + '</div>' +
+      return '<section class="v2-card"><div class="v2-label">' + title + '</div>' +
         '<div class="v2-number">' + value + '</div>' +
         '<div class="v2-bar"><div class="v2-fill ' + (estimateMode ? 'estimate' : '') + '" style="width:' + safePercent + '%"></div></div>' +
-        '<div class="v2-sub">' + detail + '</div>' +
-        '</section>';
+        '<div class="v2-sub">' + detail + '</div></section>';
     };
+    const modelMeters = Object.entries(official?.models || {}).map(([name, value]) =>
+      meter('Batas mingguan · ' + escapeHtml(name), percent(value),
+        Number.isFinite(Number(value?.percent)) ? Number(value.percent) : NaN,
+        escapeHtml(resetText(value)), false)
+    ).join('');
+    const extra = official?.extra;
+    const extraCard = extra && Number.isFinite(Number(extra.usedCredits)) && Number(extra.monthlyLimit) > 0
+      ? '<section class="v2-card"><div class="v2-label">Kredit tambahan · data resmi API</div><div class="v2-number">' +
+        escapeHtml(Number(extra.usedCredits).toFixed(2)) + ' / ' + escapeHtml(Number(extra.monthlyLimit).toFixed(2)) +
+        ' ' + escapeHtml(extra.currency || 'USD') + '</div><div class="v2-bar"><div class="v2-fill" style="width:' +
+        Math.max(0, Math.min(100, Number(extra.percent) || 0)) + '%"></div></div><div class="v2-sub">' +
+        (extra.isEnabled ? 'Aktif' : 'Status aktif tidak dilaporkan API') + '</div></section>' : '';
     const officialDetail = official
-      ? 'Data resmi · ' + escapeHtml(official.source || 'Claude') + ' · diperbarui ' + new Date(official.receivedAt || official.at || Date.now()).toLocaleTimeString()
+      ? 'Data resmi · ' + escapeHtml(official.source || 'Claude') + ' · diterima ' + new Date(official.receivedAt || official.at || Date.now()).toLocaleString()
       : 'Belum ada metadata resmi diterima dari Claude.';
+    const pace = '<section class="v2-card"><div class="v2-label">Proyeksi laju penggunaan (perkiraan)</div>' +
+      '<div class="v2-sub"><strong>5 jam:</strong> ' + escapeHtml(paceForecast("session")) + '</div>' +
+      '<div class="v2-sub"><strong>7 hari:</strong> ' + escapeHtml(paceForecast("weekly")) + '</div>' +
+      '<div class="v2-sub">Hanya dihitung dari minimal dua sampel resmi pada siklus reset yang sama.</div></section>';
     view.innerHTML = '<div class="v2-view">' +
       meter('Kuota resmi · 5 jam', percent(session), Number.isFinite(Number(session?.percent)) ? Number(session.percent) : NaN, session ? escapeHtml(resetText(session)) : 'Menunggu data resmi 5 jam.', false) +
       meter('Kuota resmi · 1 minggu', percent(weekly), Number.isFinite(Number(weekly?.percent)) ? Number(weekly.percent) : NaN, weekly ? escapeHtml(resetText(weekly)) : 'Menunggu data resmi mingguan.', false) +
-      meter('Estimasi teks · 7 hari', estimatePercent + '%', estimatePercent, '≈ ' + total7.estimatedTokens.toLocaleString('id-ID') + ' token · skala visual 10.000 token, bukan batas/kuota Claude.', true) +
-      '<div class="v2-sub">Persentase 5 jam dan 1 minggu berasal dari metadata resmi Claude. Estimasi dihitung dari teks yang terlihat dan tidak menggantikan kuota resmi.</div>' +
-      '<div class="v2-sub">' + officialDetail + '</div>' +
-      '</div>';
+      meter('Estimasi teks · 7 hari', estimatePercent + '%', estimatePercent, '≈ ' + total7.estimatedTokens.toLocaleString('id-ID') + ' token · skala tampilan 10.000 token, bukan batas/kuota Claude.', true) +
+      modelMeters + extraCard + pace +
+      '<section class="v2-card"><div class="v2-label">Sumber kuota resmi</div><strong>' + escapeHtml(official?.source || 'Belum tersedia') + '</strong><div class="v2-sub">' + officialDetail + '</div>' +
+      '<div class="v2-sub">Refresh API hanya membaca data resmi yang tersedia. Pada akun Free yang /usage-nya kosong, kirim pesan baru agar stream metadata dapat ditangkap.</div></section></div>';
     updateMiniDock();
   }
   function renderHistory() {
     const view = $('[data-slot="view"]');
-    const rows = history.getRange(Date.now() - 7 * DAY, Date.now()).slice(-25).reverse();
-    if (!rows.length) { view.innerHTML = '<div class="v2-empty">Riwayat masih kosong.</div>'; return; }
-    view.innerHTML = '<section class="v2-card"><div class="v2-row"><strong>Jenis / sumber</strong><strong>Nilai</strong></div>' +
-      rows.map(item => {
-        const label = item.type === "official" ? "Resmi · " + item.source : "Estimasi · visible text";
-        const val = item.type === "official"
-          ? "5j " + (item.session?.percent ?? "—") + "% · 7d " + (item.weekly?.percent ?? "—") + "%"
-          : "≈ " + item.estimatedTokens + " token";
-        return '<div class="v2-row"><span><strong>' + label + '</strong><br><span class="v2-muted">' + escapeHtml(new Date(item.at).toLocaleString()) + '</span></span><strong>' + escapeHtml(val) + '</strong></div>';
-      }).join("") +
-      '<button data-action="export-history">Ekspor riwayat JSON</button> <button data-action="clear-history">Hapus riwayat</button></section>';
+    const rows = history.getRange(Date.now() - 7 * DAY, Date.now()).slice(-40).reverse();
+    const content = rows.length ? rows.map(item => {
+      const label = item.type === "official" ? "Resmi · " + item.source : "Estimasi · visible text";
+      const val = item.type === "official"
+        ? "5j " + (item.session?.percent ?? "—") + "% · 7d " + (item.weekly?.percent ?? "—") + "%"
+        : "≈ " + item.estimatedTokens + " token";
+      return '<div class="v2-row"><span><strong>' + escapeHtml(label) + '</strong><br><span class="v2-muted">' +
+        escapeHtml(new Date(item.at).toLocaleString()) + '</span></span><strong>' + escapeHtml(val) + '</strong></div>';
+    }).join("") : '<div class="v2-empty">Riwayat masih kosong.</div>';
+    view.innerHTML = '<section class="v2-card"><div class="v2-label">Riwayat lokal · 7 hari terakhir</div>' + content +
+      '<button data-action="export-history">Ekspor JSON</button> <button data-action="export-csv">Ekspor CSV</button> ' +
+      '<button data-action="clear-history">Hapus riwayat</button></section>' +
+      '<div class="v2-sub">Riwayat hanya menyimpan angka, waktu, dan sumber. Teks prompt/balasan tidak disimpan.</div>';
   }
   function renderSettings() {
     const view = $('[data-slot="view"]');
@@ -353,7 +407,7 @@
     const entries = Object.entries(evidence).map(([k,v]) => '<div class="v2-row"><span><strong>' + k + '</strong></span><span>' + (v ? escapeHtml(new Date(v.at).toLocaleTimeString() + " · " + (v.detail || "")) : "Belum ada") + '</span></div>').join("");
     view.innerHTML = `
       <section class="v2-card"><strong>Bukti siklus pemantauan</strong>${entries}</section>
-      <section class="v2-card"><strong>Status pemasangan</strong><div class="v2-sub">${mode}</div><div class="v2-sub">Bookmarklet dipasang setelah halaman aktif; request lama tidak dapat diputar ulang.</div></section>
+      <section class="v2-card"><strong>Status pemasangan</strong><div class="v2-sub">${mode}</div><div class="v2-sub">Bookmarklet dipasang setelah halaman aktif; request lama tidak dapat diputar ulang.</div><button data-action="refresh-usage">Refresh data resmi API</button></section>
       <section class="v2-card"><strong>Log teknis</strong><div class="v2-log">${log.map(escapeHtml).join("\n") || "Belum ada log."}</div><button data-action="copy-log">Salin bukti</button> <button data-action="clear-log">Hapus bukti</button></section>`;
   }
   function escapeHtml(value) {
@@ -361,7 +415,14 @@
   }
   function renderCurrentView() {
     if (!panel.isConnected) return;
-    renderChart();
+    const nav = $('[data-slot="nav"]');
+    nav?.querySelectorAll("button[data-view]").forEach(button => {
+      button.setAttribute("aria-selected", String(button.dataset.view === currentView));
+    });
+    if (currentView === "history") renderHistory();
+    else if (currentView === "settings") renderSettings();
+    else if (currentView === "diagnostics") renderDiagnostics();
+    else renderChart();
     updateMiniDock();
   }
 
@@ -511,7 +572,7 @@
     updateMiniDock();
   }
 
-  window.addEventListener("message", event => {
+  const handleBridgeMessage = event => {
     if (event.source !== window || event.origin !== ORIGIN) return;
     const data = event.data;
     if (!data || data.source !== SOURCE || typeof data.type !== "string") return;
@@ -529,6 +590,12 @@
         ...payload,
         session: payload.session || official?.session || null,
         weekly: payload.weekly || official?.weekly || null,
+        models: payload.source === "usage-api"
+          ? (payload.models || {})
+          : { ...(official?.models || {}), ...(payload.models || {}) },
+        extra: payload.source === "usage-api"
+          ? (payload.extra || null)
+          : (payload.extra ?? official?.extra ?? null),
         receivedAt: payload.receivedAt || Date.now()
       };
       history.recordOfficial(official);
@@ -552,13 +619,29 @@
       addLog("Balasan dimulai", payload.conversationId || "");
     }
     if (currentView === "diagnostics") renderDiagnostics();
-  });
+  };
+  window.addEventListener("message", handleBridgeMessage, { signal: lifecycleSignal });
 
-  panel.addEventListener("click", event => {
+  const handlePanelClick = event => {
     const button = event.target.closest("[data-action]");
     if (!button) return;
     const action = button.dataset.action;
-    if (action === "dock" || action === "minimize") {
+    if (action === "view") {
+      const nextView = button.dataset.view;
+      if (["chart", "history", "settings", "diagnostics"].includes(nextView)) {
+        currentView = nextView;
+        safeWrite("cmu_v2_current_view", currentView);
+        renderCurrentView();
+      }
+    } else if (action === "refresh-usage") {
+      const refresh = window.__cmuV2Bridge?.refreshUsage;
+      if (typeof refresh !== "function") toast("Refresh API belum tersedia; refresh halaman lalu jalankan bookmarklet lagi.");
+      else {
+        toast("Meminta pembacaan API resmi…");
+        Promise.resolve(refresh()).then(ok => toast(ok ? "Snapshot API diterima." : "API kosong/tidak tersedia; tunggu metadata dari balasan Claude."))
+          .catch(() => toast("Refresh API gagal; data terakhir tetap disimpan."));
+      }
+    } else if (action === "dock" || action === "minimize") {
       showMiniDock();
     } else if (action === "close") {
       savePanelState();
@@ -592,6 +675,12 @@
       else if (Notification.permission === "granted") toast("Notifikasi sudah diizinkan.");
       else if (Notification.permission === "denied") toast("Izin notifikasi diblokir di pengaturan browser.");
       else Notification.requestPermission().then(result => toast(result === "granted" ? "Notifikasi diizinkan." : "Izin notifikasi belum diberikan."));
+    } else if (action === "compact") {
+      compact = !compact;
+      panel.dataset.compact = String(compact);
+      safeWrite("cmu_v2_compact", compact);
+      renderCurrentView();
+      toast(compact ? "Mode ringkas aktif." : "Mode ringkas nonaktif.");
     } else if (action === "clear-log") {
       log.length = 0;
       for (const key of Object.keys(evidence)) evidence[key] = null;
@@ -608,35 +697,52 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a"); a.href = url; a.download = "claude-mini-monitor-history.json"; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } else if (action === "export-csv") {
+      const records = history.snapshot();
+      const quote = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+      const csv = ["type,source,at,session_percent,weekly_percent,estimated_tokens,estimated_messages"]
+        .concat(records.map(item => [
+          item.type, item.source, new Date(item.at).toISOString(),
+          item.session?.percent ?? "", item.weekly?.percent ?? "",
+          item.estimatedTokens ?? "", item.messages ?? ""
+        ].map(quote).join(","))).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = "claude-mini-monitor-history.csv"; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } else if (action === "copy-log") {
       const text = JSON.stringify({ evidence, log }, null, 2);
       if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => toast("Bukti disalin.")).catch(() => toast("Gagal menyalin bukti."));
       else toast("Clipboard tidak tersedia di halaman ini.");
     }
-  });
+  };
+  panel.addEventListener("click", handlePanelClick, { signal: lifecycleSignal });
 
   // Move the panel by dragging its header; keep the old panel behavior available.
   const head = $(".v2-head");
   let drag = null;
-  head.addEventListener("pointerdown", event => {
+  const handlePointerDown = event => {
     if (event.target.closest("button")) return;
     const rect = panel.getBoundingClientRect();
     drag = { x: event.clientX - rect.left, y: event.clientY - rect.top };
     try { head.setPointerCapture(event.pointerId); } catch {}
-  });
-  head.addEventListener("pointermove", event => {
+  };
+  const handlePointerMove = event => {
     if (!drag) return;
     panel.style.left = Math.max(0, Math.min(innerWidth - panel.offsetWidth, event.clientX - drag.x)) + "px";
     panel.style.top = Math.max(0, Math.min(innerHeight - 52, event.clientY - drag.y)) + "px";
     panel.style.right = "auto"; panel.style.bottom = "auto";
-  });
+  };
   const stopDrag = () => { drag = null; savePanelState(); };
-  head.addEventListener("pointerup", stopDrag);
-  head.addEventListener("pointercancel", stopDrag);
+  head.addEventListener("pointerdown", handlePointerDown, { signal: lifecycleSignal });
+  head.addEventListener("pointermove", handlePointerMove, { signal: lifecycleSignal });
+  head.addEventListener("pointerup", stopDrag, { signal: lifecycleSignal });
+  head.addEventListener("pointercancel", stopDrag, { signal: lifecycleSignal });
 
-  document.addEventListener("input", event => {
+  const handleDocumentInput = event => {
     if (event.target?.isContentEditable || event.target?.closest?.('[contenteditable="true"]')) scanDraft();
-  }, true);
+  };
+  document.addEventListener("input", handleDocumentInput, { capture: true, signal: lifecycleSignal });
   // Ignore mutations produced by this panel itself. Rendering the panel must
   // never wake the page observer, otherwise it can create a render loop.
   let observerTimer = null;
@@ -662,7 +768,7 @@
   scanDraft();
   // Poll only the SPA route. Transcript changes are handled by the filtered,
   // throttled observer above; do not rescan the entire page every second.
-  setInterval(() => {
+  const routePollTimer = setInterval(() => {
     if (document.visibilityState === "visible" && panel.isConnected && location.pathname !== currentRoute) {
       scanTranscript();
     }
@@ -674,6 +780,7 @@
   renderCurrentView();
   updateMiniDock();
   window.__cmuV2Dashboard = {
+    version: 4,
     panel,
     miniDock,
     render: renderCurrentView,
@@ -686,6 +793,22 @@
     showMini: showMiniDock,
     estimate,
     history,
-    hidden: dashboardHidden
+    hidden: dashboardHidden,
+    destroy() {
+      try { lifecycle.abort(); } catch {}
+      try { observer.disconnect(); } catch {}
+      try { panelResizeObserver?.disconnect(); } catch {}
+      if (observerTimer !== null) clearTimeout(observerTimer);
+      clearInterval(miniDockPositionTimer);
+      clearInterval(routePollTimer);
+      try { panel.remove(); } catch {}
+      try { miniDock.remove(); } catch {}
+      try { style.remove(); } catch {}
+      window.removeEventListener("resize", syncMiniDockPosition);
+      window.removeEventListener("scroll", syncMiniDockPosition, true);
+      window.visualViewport?.removeEventListener("resize", syncMiniDockPosition);
+      window.visualViewport?.removeEventListener("scroll", syncMiniDockPosition);
+      if (window.__cmuV2Dashboard?.panel === panel) window.__cmuV2Dashboard = null;
+    }
   };
 })();
