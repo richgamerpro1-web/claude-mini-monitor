@@ -30,11 +30,18 @@
   const estimate = api.estimator.createEstimator();
   estimate.importState(safeRead("cmu_v2_estimator_state", []));
   const history = api.history.createHistoryStore(localStorage);
-  const storedOfficial = history.snapshot().filter(item => item?.type === "official").sort((a,b) => a.at - b.at).slice(-1)[0] || null;
+  const storedOfficialRecord = history.snapshot().filter(item => item?.type === "official").sort((a,b) => a.at - b.at).slice(-1)[0] || null;
+  const storedOfficial = storedOfficialRecord ? {
+    source: storedOfficialRecord.source,
+    receivedAt: storedOfficialRecord.at,
+    isOfficial: true,
+    session: storedOfficialRecord.session,
+    weekly: storedOfficialRecord.weekly
+  } : null;
   let thresholds = api.thresholds.normalizeThresholds(safeRead("cmu_v2_thresholds", null));
   let thresholdEngine = api.thresholds.createThresholdEngine({ thresholds });
   let autoStopEnabled = safeRead("cmu_v2_autostop", false) === true;
-  let official = storedOfficial;
+  let official = safeRead("cmu_v2_last_official_r3", storedOfficial) || storedOfficial;
   let mode = "Memuat monitor";
   let lastEstimateSignature = "";
   let currentRoute = location.pathname;
@@ -46,7 +53,7 @@
   const evidence = { T0: null, T1: null, T2: null, T3: null };
   const log = [];
   let currentView = "chart";
-  let miniDockMode = safeRead("cmu_v2_mini_dock", true) !== false;
+  let miniDockMode = safeRead("cmu_v2_mini_dock_r3", true) !== false;
   let dashboardHidden = false;
   const ESTIMATE_DISPLAY_SCALE = 10000;
   let minimized = false;
@@ -67,7 +74,7 @@
     #cmu-v2-panel .v2-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
     #cmu-v2-panel .v2-card{min-width:0;overflow-wrap:anywhere}
     @media(max-width:600px){
-      #cmu-v2-panel{left:8px!important;right:8px!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;top:auto!important;width:auto!important;max-width:none!important;max-height:min(72vh,620px)!important;max-height:min(72dvh,620px)!important;min-height:0!important;height:auto!important;resize:none!important;border-radius:14px}
+      #cmu-v2-panel{left:auto!important;right:8px!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;top:auto!important;width:min(310px,calc(100vw - 16px))!important;max-width:calc(100vw - 16px)!important;max-height:min(62vh,520px)!important;max-height:min(62dvh,520px)!important;min-height:0!important;height:auto!important;resize:none!important;border-radius:14px}
       #cmu-v2-panel .v2-head{cursor:default;padding:9px}
       #cmu-v2-panel .v2-head strong{font-size:12px}
       #cmu-v2-panel .v2-controls{gap:3px}
@@ -76,7 +83,7 @@
       #cmu-v2-panel .v2-grid{gap:6px}
       #cmu-v2-panel .v2-card{padding:8px}
       #cmu-v2-panel .v2-number{font-size:21px}
-      #cmu-v2-panel .v2-tabs{gap:4px}
+      #cmu-v2-panel .v2-tabs{display:none!important}
       #cmu-v2-panel .v2-tabs button{padding:6px 8px;white-space:nowrap}
     }
     #cmu-v2-panel .v2-card{background:#202735;border:1px solid #364154;border-radius:10px;padding:10px;min-width:0}
@@ -173,7 +180,7 @@
   function openFullPanel() {
     dashboardHidden = false;
     miniDockMode = false;
-    safeWrite("cmu_v2_mini_dock", false);
+    safeWrite("cmu_v2_mini_dock_r3", false);
     miniDock.hidden = true;
     panel.style.display = "";
     panel.dataset.minimized = "false";
@@ -183,7 +190,7 @@
   function showMiniDock() {
     dashboardHidden = false;
     miniDockMode = true;
-    safeWrite("cmu_v2_mini_dock", true);
+    safeWrite("cmu_v2_mini_dock_r3", true);
     panel.style.display = "none";
     miniDock.hidden = false;
     updateMiniDock();
@@ -525,6 +532,7 @@
         receivedAt: payload.receivedAt || Date.now()
       };
       history.recordOfficial(official);
+      safeWrite("cmu_v2_last_official_r3", official);
       setEvidence("T2", payload.source + " · metadata kuota resmi");
       evaluateOfficial(official);
       renderCurrentView();
