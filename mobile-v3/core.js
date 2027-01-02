@@ -290,12 +290,13 @@
     return Math.ceil(count / divisor);
   }
 
-  function estimateWindow(events, spanMs, now) {
+  function estimateWindow(events, spanMs, now, afterMs) {
     const t = Number.isFinite(now) ? now : Date.now();
     const cutoff = t - spanMs;
+    const boundary = Number.isFinite(afterMs) ? Math.max(cutoff, afterMs) : cutoff;
     let chars = 0, user = 0, assistant = 0;
     for (const item of events || []) {
-      if (!item || !Number.isFinite(item.at) || item.at < cutoff || item.at > t) continue;
+      if (!item || !Number.isFinite(item.at) || item.at < boundary || item.at > t) continue;
       const n = Math.max(0, Number(item.chars) || 0);
       chars += n;
       if (item.role === "user") user++;
@@ -308,7 +309,7 @@
       assistantMessages: assistant,
       messages: user + assistant,
       official: false,
-      source: "visible-dom-estimate"
+      source: "visible-dom-estimate-since-official-baseline"
     };
   }
 
@@ -321,9 +322,12 @@
     const at = Number.isFinite(event.at) ? event.at : Date.now();
     const index = list.findIndex(item => item.key === event.key);
     if (index >= 0) {
-      list[index] = { key: event.key, role: event.role, chars, at };
+      // Keep the first-seen timestamp while the streamed message grows.
+      // Updating the timestamp on every poll would incorrectly move it out of the
+      // five-hour/seven-day window and make the estimate unstable.
+      list[index] = { key: event.key, role: event.role, chars, at: list[index].at, updatedAt: at };
     } else {
-      list.push({ key: event.key, role: event.role, chars, at });
+      list.push({ key: event.key, role: event.role, chars, at, updatedAt: at });
     }
     const cap = Number.isFinite(maxItems) ? Math.max(50, Math.floor(maxItems)) : 1200;
     return list.slice(-cap);
