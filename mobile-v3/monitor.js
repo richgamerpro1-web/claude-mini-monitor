@@ -122,6 +122,11 @@ function ensureEstimateAnchors(){
   }
  }
 }
+function clearExpiredEstimateAnchors(previous,cleaned){
+ for(const key of ["fiveHour","weekly"]){
+  if(previous&&previous[key]&&(!cleaned||!cleaned[key]))state.estimateAnchors[key]=null;
+ }
+}
 function loadOrg(id){if(!C.safeOrgId(id)||id===orgId)return;orgId=id;const s=jsonRead(keyForOrg(id),null);state={snapshot:C.cleanExpired(s&&s.snapshot,Date.now()),history:Array.isArray(s&&s.history)?s.history.slice(-MAXHISTORY):[],estimates:Array.isArray(s&&s.estimates)?s.estimates.slice(-1200):[],estimateAnchors:s&&s.estimateAnchors||{fiveHour:null,weekly:null},fired:Array.isArray(s&&s.fired)?s.fired:[],evidence:s&&s.evidence||{T0:null,T1:null,T2:null,T3:null},log:Array.isArray(s&&s.log)?s.log.slice(0,MAXLOG):[],draftChars:0};ensureEstimateAnchors();log("Organisasi terdeteksi","snapshot lokal dimuat");render();}
 function status(s){const n=panel&&panel.querySelector('[data-slot="status"]');if(n)n.textContent=String(s||"Menunggu stream Claude untuk data kuota resmi.");}
 function openPanel(){panel.style.display="";fab.hidden=true;hidden=false;render();}
@@ -142,7 +147,7 @@ function estimateBar(title,anchor,stats){
 }
 function renderSummary(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
- const snapshot=C.cleanExpired(state.snapshot,Date.now());if(snapshot!==state.snapshot){state.snapshot=snapshot;persist();}
+ const priorSnapshot=state.snapshot,snapshot=C.cleanExpired(state.snapshot,Date.now());if(snapshot!==state.snapshot){clearExpiredEstimateAnchors(priorSnapshot,snapshot);state.snapshot=snapshot;persist();}
  ensureEstimateAnchors();
  const now=Date.now(),a5=state.estimateAnchors.fiveHour,a7=state.estimateAnchors.weekly;
  const e5=C.estimateWindow(state.estimates,C.FIVE_HOURS_MS,now,a5),e7=C.estimateWindow(state.estimates,7*DAY,now,a7);
@@ -158,7 +163,7 @@ function renderHistory(){
 }
 function renderChart(){
  const target=panel.querySelector('[data-slot="view"]');if(!target)return;
- const snapshot=C.cleanExpired(state.snapshot,Date.now());if(snapshot!==state.snapshot){state.snapshot=snapshot;persist();}
+ const priorSnapshot=state.snapshot,snapshot=C.cleanExpired(state.snapshot,Date.now());if(snapshot!==state.snapshot){clearExpiredEstimateAnchors(priorSnapshot,snapshot);state.snapshot=snapshot;persist();}
  ensureEstimateAnchors();
  const now=Date.now(),a5=state.estimateAnchors.fiveHour,a7=state.estimateAnchors.weekly;
  const e5=C.estimateWindow(state.estimates,C.FIVE_HOURS_MS,now,a5);
@@ -288,8 +293,8 @@ function timelinePayload(bytes){
 }
 function startSse(response){
  generationActive=true;captureMessages(false);
- let clone;try{clone=response.clone();}catch{log("Clone SSE gagal","response tidak dapat disalin");return;}
- const reader=clone.body&&clone.body.getReader?clone.body.getReader():null;if(!reader)return;
+ let clone;try{clone=response.clone();}catch{generationActive=false;log("Clone SSE gagal","response tidak dapat disalin");return;}
+ const reader=clone.body&&clone.body.getReader?clone.body.getReader():null;if(!reader){generationActive=false;return;}
  (async()=>{
   const decoder=new TextDecoder();let carry="",first=false;
   try{
@@ -406,7 +411,7 @@ function inputHandler(event){
 function tick(){
  if(panel.style.display==="none")return;
  for(const k of ["fiveHour","weekly"]){const n=panel.querySelector('[data-reset="'+k+'"]'),d=state.snapshot&&state.snapshot[k];if(n&&d)n.textContent=Number.isFinite(d.resetAt)?countdown(d.resetAt-Date.now()):"Reset belum diberikan server";}
- const clean=C.cleanExpired(state.snapshot,Date.now());if(clean!==state.snapshot){state.snapshot=clean;persist();if(view==="summary")renderSummary();}
+ const priorSnapshot=state.snapshot,clean=C.cleanExpired(state.snapshot,Date.now());if(clean!==state.snapshot){clearExpiredEstimateAnchors(priorSnapshot,clean);state.snapshot=clean;persist();if(view==="summary")renderSummary();}
 }
 
 panel.addEventListener("click",event=>{
