@@ -45,7 +45,7 @@
         script.remove();
         attempt();
       }, 12000);
-      script.src = bases[index++] + path + "?v=20270102-mobile-v3-r17";
+      script.src = bases[index++] + path + "?v=20270102-mobile-v3-r18";
       script.onload = () => { clearTimeout(timer); script.remove(); resolve(); };
       script.onerror = () => { clearTimeout(timer); script.remove(); attempt(); };
       (document.head || document.documentElement).appendChild(script);
