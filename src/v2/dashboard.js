@@ -517,10 +517,16 @@
     } else if (data.type === "stream-activity") {
       if (!evidence.T1) setEvidence("T1", payload.route + " · aktivitas stream");
     } else if (data.type === "official-usage") {
-      official = payload;
-      history.recordOfficial(payload);
+      official = {
+        ...(official || {}),
+        ...payload,
+        session: payload.session || official?.session || null,
+        weekly: payload.weekly || official?.weekly || null,
+        receivedAt: payload.receivedAt || Date.now()
+      };
+      history.recordOfficial(official);
       setEvidence("T2", payload.source + " · metadata kuota resmi");
-      evaluateOfficial(payload);
+      evaluateOfficial(official);
       renderCurrentView();
       $('[data-slot="status"]').textContent = "Data resmi diterima dari " + payload.source;
     } else if (data.type === "reply-end") {
